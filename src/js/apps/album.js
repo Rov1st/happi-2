@@ -31,7 +31,9 @@ export const albumApp = {
                 ? `<img src="${src}" alt="${selected.id}" />`
                 : `<div class="mya-photo-dummy"><span class="mya-dummy-code">${selected.id}</span><span class="muted">Foto belum diisi</span></div>`}
             </div>
-            <p class="alb-caption">${selected.caption}</p>
+            ${(selected.captionEffect === 'glitch-shake' || selected.sound === 'tense')
+              ? `<p class="alb-caption"><span class="glitch-word glitch-shake" data-text="${selected.caption.replace(/"/g, '&quot;')}">${selected.caption}</span></p>`
+              : `<p class="alb-caption">${selected.caption}</p>`}
           </div>`;
         body.querySelector('[data-back]').onclick = () => { selectedId = null; draw(); };
         return;

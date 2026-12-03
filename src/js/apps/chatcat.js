@@ -3,7 +3,7 @@ import { bab3NudgeConfig } from '../../data/bab3-scenes.js';
 import { compile } from '../chatcat/script.js';
 import { stickerSvg, selfiePhotoHtml, taskPhotoHtml, keychainPhotoHtml, notePhotoHtml } from '../chatcat/stickers.js';
 import { loadStory, saveStory, isCameraUnlocked, applyFlagEffects, addEvidence } from '../story.js';
-import { triggerAutoSave } from '../save-system.js';
+import { triggerAutoSave, captureSnapshot, markChapterCompleted } from '../save-system.js';
 import { playMessage, playSend, playCrackHum } from '../sound.js';
 import { runOsTimeskip } from '../timeskip.js';
 import { openCatatanIkoModal } from './catatan-iko.js';
@@ -167,11 +167,25 @@ export const chatcatApp = {
       } else if (s.waiting === 'bab3_ren_lihat_drawer') {
         footEl.innerHTML = `<div class="cc-idle">Buka <b>Camera.exe</b> dan klik <b>Laci</b> (25 detik)</div>`;
         statusEl.textContent = 'online';
+      } else if (s.waiting === 'bab4_school_montage') {
+        footEl.innerHTML = `<div class="cc-idle">Buka <b>Camera.exe</b> • Ketuk pintu kamar untuk berangkat sekolah</div>`;
+        statusEl.textContent = 'online';
+      } else if (s.waiting === 'bab4_blackout_run') {
+        footEl.innerHTML = `<div class="cc-idle">Ada rekaman baru • Buka <b>Camera.exe</b></div>`;
+        statusEl.textContent = 'online';
+      } else if (s.waiting === 'bab4_meet_ren') {
+        footEl.innerHTML = `<div class="cc-idle">Ren menunggu di luar rumah • Buka <b>Camera.exe</b>, buka pintu depan, lalu tekan <b>E</b> ke Ren</div>`;
+        statusEl.textContent = 'online';
+      } else if (s.waiting === 'bab5_main') {
+        footEl.innerHTML = `<div class="cc-idle">Bab 5: Pilihan • Buka <b>Camera.exe</b> untuk melanjutkan</div>`;
+        statusEl.textContent = 'online';
       } else if (s.slept) {
         footEl.innerHTML = `<div class="cc-idle">Bab ${s.chapter} selesai • Progress tersimpan di menu Chapter</div>`;
         statusEl.textContent = 'offline';
       } else if (s.done) {
-        footEl.innerHTML = `<div class="cc-idle">Ren sedang offline • Buka Camera.exe (klik kasur untuk tidur)</div>`;
+        footEl.innerHTML = s.chapter >= 4
+          ? `<div class="cc-idle">Bab ${s.chapter} selesai • Progress tersimpan di menu Chapter</div>`
+          : `<div class="cc-idle">Ren sedang offline • Buka Camera.exe (klik kasur untuk tidur)</div>`;
         statusEl.textContent = 'offline';
       } else {
         footEl.innerHTML = '';
@@ -296,6 +310,23 @@ export const chatcatApp = {
             saveStory(s2);
             playMessage();
             await sleep(160);
+          } else if (node.type === 'typingDelay') {
+            typingEl.hidden = false;
+            statusEl.textContent = 'sedang mengetik...';
+            await sleep(node.typingMs || 10000);
+            typingEl.hidden = true;
+            statusEl.textContent = 'online';
+            await sleep(node.pauseMs || 900);
+            if (!alive()) break;
+            const s2 = loadStory();
+            s2.ptr += 1;
+            saveStory(s2, { silent: true });
+          } else if (node.type === 'delay') {
+            await sleep(node.ms || 4000);
+            if (!alive()) break;
+            const s2 = loadStory();
+            s2.ptr += 1;
+            saveStory(s2, { silent: true });
           } else if (node.type === 'deleted') {
             const s0 = loadStory();
             if (node.clockLabel) s0.timeLabel = node.clockLabel;
@@ -437,7 +468,11 @@ export const chatcatApp = {
             break;
           } else if (node.type === 'end') {
             s.done = true;
+            if (s.chapter === 4) s.slept = true;
             saveStory(s);
+            if (s.chapter === 4) {
+              markChapterCompleted(4, captureSnapshot('Bab 4: Retak Tamat'));
+            }
             triggerAutoSave(`Chatcat • Bab ${s.chapter} selesai`);
             renderIdle(s);
             break;

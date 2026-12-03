@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { cameraChapters } from '../../data/camera-chapters.js';
 import { bab3RenLihat, bab3NightWindowEvent } from '../../data/bab3-scenes.js';
-import { loadStory, saveStory, completeChapterBySleeping, toggleMorningCurtains, resumeChatWait } from '../story.js';
+import { loadStory, saveStory, completeChapterBySleeping, toggleMorningCurtains, resumeChatWait, addEvidence } from '../story.js';
 import { openWindow } from '../window-manager.js';
 import { chatcatApp } from './chatcat.js';
 import { openCatatanIkoModal } from './catatan-iko.js';
-import { playClick, playShutter, playStatic, playCorrect, playFootstep, startTenseAmbience } from '../sound.js';
+import { openArsipRekamanModal } from './arsip-rekaman.js';
+import { playClick, playShutter, playStatic, playCorrect, playFootstep, startTenseAmbience, playJumpscareStinger } from '../sound.js';
 import { runOsTimeskip, runOsGlitchSchoolTransition } from '../timeskip.js';
 import {
   renderClassroomScene,
@@ -16,7 +17,10 @@ import {
   renderSchoolGateScene,
   renderSchoolHallwayScene,
 } from './camera-school-morning.js';
-import { createHumanoid, animateHumanoidWalk } from './humanoid.js';
+import { renderBab4HouseScene } from './camera-bab4-house.js';
+import { renderBab5Scene } from './camera-bab5.js';
+import { BAB4_WALK_PHASES, bab4SchoolScenes, bab4ArchiveData } from '../../data/bab4-scenes.js';
+import { createHumanoid, animateHumanoidRun } from './humanoid.js';
 
 const LABELS = {
   window: 'Jendela',
@@ -39,6 +43,7 @@ const NON_BEDROOM_PHASES = new Set([
   'SEKOLAH_LORONG',
   'KELAS_MASUK',
   'KELAS_LACI',
+  'KELAS_BAB4',
   'RAKA_CERITA',
   'SEKOLAH_PAGI',
   'ISTIRAHAT_MBG',
@@ -118,7 +123,21 @@ export function renderCamera(body) {
   body.closest('.app-window')?.classList.remove('win-glitch');
 
   const cur = loadStory();
-  if ((cur.chapter === 2 || cur.chapter === 3) && NON_BEDROOM_PHASES.has(cur.phase)) {
+  if (cur.chapter === 5) {
+    const rerender = () => {
+      if (body.isConnected) renderCamera(body);
+    };
+    renderBab5Scene(body, rerender);
+    return;
+  }
+  if (cur.chapter === 4 && BAB4_WALK_PHASES.has(cur.phase)) {
+    const rerender = () => {
+      if (body.isConnected) renderCamera(body);
+    };
+    renderBab4HouseScene(body, rerender);
+    return;
+  }
+  if ((cur.chapter === 2 || cur.chapter === 3 || cur.chapter === 4) && NON_BEDROOM_PHASES.has(cur.phase)) {
     const rerender = () => {
       if (body.isConnected) renderCamera(body);
     };
@@ -162,6 +181,7 @@ function renderBedroomScene(body) {
       <div class="cam-hud-top">
         <span class="cam-rec"><i class="cam-dot"></i> REC • 00:00</span>
         <span class="cam-hint-drag">360° • Geser untuk menoleh</span>
+        <button class="cam-arsip-btn" type="button" data-cam-arsip title="${bab4ArchiveData.title}" hidden>📼 ${bab4ArchiveData.buttonLabel}</button>
         <button class="cam-catatan-btn" type="button" title="Catatan Iko">📓</button>
       </div>
       <div class="cam-id-tag">CAM_01</div>
@@ -246,6 +266,8 @@ function renderBedroomScene(body) {
   const canvas = body.querySelector('.cam-canvas');
   const camIdTag = body.querySelector('.cam-id-tag');
   const vigEl = body.querySelector('.cam-vignette');
+  const arsipBtn = body.querySelector('[data-cam-arsip]');
+  if (arsipBtn) arsipBtn.onclick = () => openArsipRekamanModal(wrap);
   body.querySelector('.cam-catatan-btn').onclick = () => openCatatanIkoModal(wrap);
   const hoverTag = body.querySelector('.cam-hover-tag');
   const vnBox = body.querySelector('.cam-vn');
@@ -278,10 +300,10 @@ function renderBedroomScene(body) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x1e1830);
-  scene.fog = new THREE.Fog(0x1e1830, 4.5, 11.5);
+  scene.background = new THREE.Color(0x161b33);
+  scene.fog = new THREE.Fog(0x161b33, 5.5, 20.0);
 
-  const camera = new THREE.PerspectiveCamera(62, 16 / 10, 0.1, 25);
+  const camera = new THREE.PerspectiveCamera(62, 16 / 10, 0.1, 36);
   camera.position.set(-1.15, 1.32, 0.85);
   camera.rotation.order = 'YXZ';
   let yaw = -0.62;
@@ -315,7 +337,11 @@ function renderBedroomScene(body) {
   mkWall(W, H, 0, H / 2, -D / 2, 0, wallMat);
   mkWall(W, H, 0, H / 2, D / 2, Math.PI, wallAccentMat);
   mkWall(D, H, -W / 2, H / 2, 0, Math.PI / 2, wallAccentMat);
-  mkWall(D, H, W / 2, H / 2, 0, -Math.PI / 2, wallMat);
+  // East wall split into 4 segments around the real see-through window opening (y: 1.00..2.24, z: -0.86..+0.56)
+  mkWall(D, 1.0, W / 2, 0.5, 0, -Math.PI / 2, wallMat);
+  mkWall(D, 0.76, W / 2, 2.62, 0, -Math.PI / 2, wallMat);
+  mkWall(1.54, 1.24, W / 2, 1.62, -1.63, -Math.PI / 2, wallMat);
+  mkWall(1.84, 1.24, W / 2, 1.62, 1.48, -Math.PI / 2, wallMat);
 
   const trimMat = mat(0x3f3159);
   const trimN = new THREE.Mesh(new THREE.BoxGeometry(W, 0.1, 0.05), trimMat);
@@ -479,29 +505,47 @@ function renderBedroomScene(body) {
   photoGroup.position.set(0.38, 1.72, -2.37);
   addHotspot('photo', photoGroup);
 
-  // 7. WINDOW + OUTER BREATH FOG PATCH (Bab 2)
+  // 7. SEE-THROUGH WINDOW + OUTER BREATH FOG PATCH (Bab 2)
   const winGroup = new THREE.Group();
-  const winOuter = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.38, 1.55), mat(0x4a3963));
+  const frameMat = mat(0x4a3963);
+  const winTop = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 1.58), frameMat);
+  winTop.position.set(0.02, 0.66, 0);
+  const winBottom = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.08, 1.64), frameMat);
+  winBottom.position.set(0.0, -0.66, 0);
+  const winLeft = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.24, 0.08), frameMat);
+  winLeft.position.set(0.02, 0, -0.75);
+  const winRight = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.24, 0.08), frameMat);
+  winRight.position.set(0.02, 0, 0.75);
   const nightPane = new THREE.Mesh(
     new THREE.PlaneGeometry(1.42, 1.24),
-    new THREE.MeshStandardMaterial({ color: 0x1a2242, emissive: 0x1e2c59, roughness: 0.25, metalness: 0.2 }),
+    new THREE.MeshStandardMaterial({
+      color: 0x7fa6d4,
+      emissive: 0x162447,
+      roughness: 0.14,
+      metalness: 0.25,
+      transparent: true,
+      opacity: 0.14,
+      depthWrite: false,
+    }),
   );
   nightPane.rotation.y = -Math.PI / 2;
-  nightPane.position.x = -0.045;
+  nightPane.position.x = 0.01;
   const fogTex = makeFogPatchTexture();
   const fogPatch = new THREE.Mesh(
     new THREE.PlaneGeometry(0.48, 0.42),
     new THREE.MeshBasicMaterial({ map: fogTex, transparent: true, opacity: 0.85, depthWrite: false }),
   );
   fogPatch.rotation.y = -Math.PI / 2;
-  fogPatch.position.set(-0.05, -0.18, -0.12);
-  const mullionV = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.28, 0.05), mat(0x4a3963));
-  const mullionH = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.05, 1.44), mat(0x4a3963));
+  fogPatch.position.set(-0.01, -0.18, -0.12);
+  const mullionV = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.24, 0.05), frameMat);
+  mullionV.position.x = 0.01;
+  const mullionH = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.05, 1.44), frameMat);
+  mullionH.position.x = 0.01;
   const latch = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.12), mat(0xd8cef0));
-  latch.position.set(-0.06, 0.02, 0);
-  // Subtle fingerprint smudges on outer frame (Bab 3 rekaman)
+  latch.position.set(-0.04, 0.02, 0);
+  // Subtle fingerprint smudges on outer glass edge (Bab 3 rekaman)
   const fpGroup = new THREE.Group();
-  [[-0.04, 0.14, 0.56], [-0.04, 0.06, 0.54], [-0.04, -0.02, 0.57]].forEach(([fx, fy, fz]) => {
+  [[-0.01, 0.14, 0.56], [-0.01, 0.06, 0.54], [-0.01, -0.02, 0.57]].forEach(([fx, fy, fz]) => {
     const dot = new THREE.Mesh(
       new THREE.CircleGeometry(0.024, 8),
       new THREE.MeshBasicMaterial({ color: 0xcfd8e8, transparent: true, opacity: 0.42 }),
@@ -510,25 +554,124 @@ function renderBedroomScene(body) {
     dot.position.set(fx, fy, fz);
     fpGroup.add(dot);
   });
-  winGroup.add(winOuter, nightPane, fogPatch, mullionV, mullionH, latch, fpGroup);
-  winGroup.position.set(2.56, 1.62, -0.15);
+  winGroup.add(winTop, winBottom, winLeft, winRight, nightPane, fogPatch, mullionV, mullionH, latch, fpGroup);
+  winGroup.position.set(2.58, 1.62, -0.15);
   addHotspot('window', winGroup);
 
-  // Dark backyard outside East window + sprinting silhouette for optional Bab 3 night window event!
+  // Real Backyard visible through East window (day & night!) + Bab 3 night runner!
   const backyardGroup = new THREE.Group();
-  const byGround = new THREE.Mesh(new THREE.PlaneGeometry(8, 12), mat(0x161b26));
+  const byGrassMat = mat(0x283a2e, { roughness: 0.95 });
+  const byGround = new THREE.Mesh(new THREE.PlaneGeometry(14, 18), byGrassMat);
   byGround.rotation.x = -Math.PI / 2;
-  byGround.position.set(5.4, 0, -0.15);
-  const byFence = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.4, 10), mat(0x282d3a));
-  byFence.position.set(7.4, 0.7, -0.15);
-  const bab3Runner = createHumanoid({
-    shirtCol: 0x101218, pantsCol: 0x0e1016, skinCol: 0x1c1922, hairCol: 0x090a0e,
-    jacketCol: 0x0a0b10, capCol: 0x08090d, longSleeves: true, scale: 0.98,
+  byGround.position.set(9.2, -0.02, -0.15);
+
+  const byPatioMat = mat(0x4b4e5a, { roughness: 0.9 });
+  const byPatio = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.08, 7.6), byPatioMat);
+  byPatio.position.set(3.18, 0.02, -0.15);
+  // Stepping stones across the lawn
+  for (let i = 0; i < 4; i++) {
+    const st = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.04, 0.44), byPatioMat);
+    st.position.set(4.15 + i * 0.88, 0.01, -0.15 + (i % 2 === 0 ? -0.18 : 0.16));
+    backyardGroup.add(st);
+  }
+
+  // Plastered backyard perimeter wall + top trim + side walls (zero void!)
+  const byFenceMat = mat(0x4c5366, { roughness: 0.88 });
+  const byFenceCapMat = mat(0x363b4a);
+  const byFence = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.85, 11.4), byFenceMat);
+  byFence.position.set(7.9, 0.92, -0.15);
+  const byFenceCap = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, 11.5), byFenceCapMat);
+  byFenceCap.position.set(7.9, 1.88, -0.15);
+  const bySideL = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.85, 0.22), byFenceMat);
+  bySideL.position.set(5.2, 0.92, -5.6);
+  const bySideR = bySideL.clone();
+  bySideR.position.z = 5.3;
+  backyardGroup.add(byGround, byPatio, byFence, byFenceCap, bySideL, bySideR);
+
+  // Clothesline (jemuran) on the south-side yard
+  const poleMat = mat(0x63697a);
+  const clPole1 = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 1.7, 8), poleMat);
+  clPole1.position.set(6.2, 0.85, 1.45);
+  const clPole2 = clPole1.clone();
+  clPole2.position.set(6.2, 0.85, 3.45);
+  const clWire = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 2.0, 6), poleMat);
+  clWire.rotation.x = Math.PI / 2;
+  clWire.position.set(6.2, 1.62, 2.45);
+  backyardGroup.add(clPole1, clPole2, clWire);
+
+  // Bushes & backyard trees near the fence (framing the yard!)
+  const byFoliageMat = mat(0x233829, { roughness: 0.9 });
+  const byTrunkMat = mat(0x46362c);
+  [
+    [7.1, 0.42, -2.6, 0.65],
+    [7.2, 0.36, -1.75, 0.5],
+    [7.15, 0.42, 2.55, 0.68],
+    [6.85, 0.32, 3.35, 0.48],
+  ].forEach(([bx, by, bz, br]) => {
+    const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(br, 1), byFoliageMat);
+    bush.position.set(bx, by, bz);
+    bush.scale.set(1.0, 0.78, 1.15);
+    backyardGroup.add(bush);
   });
-  bab3Runner.position.set(4.55, 0.02, -2.6);
+  // Two taller garden trees rising behind the fence
+  [
+    [8.8, -2.9, 1.25],
+    [9.1, 2.7, 1.15],
+  ].forEach(([tx, tz, ts]) => {
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 2.6, 8), byTrunkMat);
+    trunk.position.set(tx, 1.3, tz);
+    const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15 * ts, 1), byFoliageMat);
+    crown.position.set(tx, 3.05, tz);
+    backyardGroup.add(trunk, crown);
+  });
+
+  // Neighboring houses behind the backyard fence (matches neighborhood palette!)
+  const byNeighborMat = mat(0x3a4052, { roughness: 0.9 });
+  const byRoofMat = mat(0x2c3242);
+  [
+    [12.2, -3.4, 5.2, 4.4],
+    [12.5, 2.1, 5.6, 4.8],
+  ].forEach(([nx, nz, nw, nh]) => {
+    const nb = new THREE.Mesh(new THREE.BoxGeometry(3.8, nh, nw), byNeighborMat);
+    nb.position.set(nx, nh / 2, nz);
+    const nr = new THREE.Mesh(new THREE.ConeGeometry(3.4, 1.5, 4), byRoofMat);
+    nr.rotation.y = Math.PI / 4;
+    nr.position.set(nx, nh + 0.75, nz);
+    backyardGroup.add(nb, nr);
+  });
+
+  // Soft outdoor garden/moon spill light so the backyard & sprinting figure are clearly visible!
+  const backyardLight = new THREE.PointLight(0xaec6f0, 1.35, 16);
+  backyardLight.position.set(5.4, 3.4, -0.15);
+  backyardGroup.add(backyardLight);
+
+  // Subtle night moon & stars high above the backyard fence (fade out in morning)
+  const moonDiscMat = new THREE.MeshBasicMaterial({ color: 0xeaf2ff, transparent: true, opacity: 0.88, fog: false });
+  const moonDisc = new THREE.Mesh(new THREE.CircleGeometry(0.45, 20), moonDiscMat);
+  moonDisc.rotation.y = -Math.PI / 2;
+  moonDisc.position.set(17.5, 5.6, -2.5);
+  backyardGroup.add(moonDisc);
+
+  const starMat = new THREE.MeshBasicMaterial({ color: 0xdce8ff, transparent: true, opacity: 0.72, fog: false });
+  [
+    [17.4, 6.2, 0.8], [17.4, 4.9, 2.4], [17.4, 6.7, -4.2],
+    [17.4, 5.4, 4.1], [17.4, 6.9, -0.7], [17.4, 4.6, -4.6],
+  ].forEach(([sx, sy, sz]) => {
+    const st = new THREE.Mesh(new THREE.CircleGeometry(0.055, 6), starMat);
+    st.rotation.y = -Math.PI / 2;
+    st.position.set(sx, sy, sz);
+    backyardGroup.add(st);
+  });
+
+  // Sprinting dark-jacketed figure for Bab 3 night window event!
+  const bab3Runner = createHumanoid({
+    shirtCol: 0x161a24, pantsCol: 0x131620, skinCol: 0xc9b4a8, hairCol: 0x0e1016,
+    jacketCol: 0x141722, capCol: 0x0e1018, longSleeves: true, scale: 1.0,
+  });
+  bab3Runner.position.set(4.65, 0.0, -2.35);
+  bab3Runner.rotation.y = 0; // faces +Z (sprinting left -> right across the window!)
   bab3Runner.visible = false;
-  backyardGroup.add(byGround, byFence, bab3Runner);
-  backyardGroup.visible = false;
+  backyardGroup.add(bab3Runner);
   scene.add(backyardGroup);
 
   // Sticky Note on wall near window (Bab 3 rekaman)
@@ -728,6 +871,7 @@ function renderBedroomScene(body) {
   let bab3CurtainOpen = false;
   let bab3RunnerActive = false;
   let bab3RunnerProg = 0;
+  let bab3RunnerStepAccum = 0;
   let bab3RunnerDone = false;
   let bab3PanicLocked = false;
   let bab3TenseAmb = null;
@@ -768,11 +912,33 @@ function renderBedroomScene(body) {
     }, 1000);
   };
 
+  let bab4PreBlackoutTimer = null;
+  let bab4PreBlackoutClicks = 0;
+  let bab4PreBlackoutTriggered = false;
+  const triggerBab4Blackout = () => {
+    if (bab4PreBlackoutTriggered || destroyed || !body.isConnected) return;
+    bab4PreBlackoutTriggered = true;
+    clearTimeout(bab4PreBlackoutTimer);
+    bab4PreBlackoutTimer = null;
+    const sNext = loadStory();
+    if (sNext.chapter !== 4 || sNext.phase !== 'REKAMAN_SEBELUM_GELAP') return;
+    sNext.phase = 'BLACKOUT_AWAL';
+    sNext.timeLabel = '21.30';
+    sNext.timeOfDay = 'night';
+    saveStory(sNext, { silent: true });
+    destroyed = true;
+    renderCamera(body);
+  };
+
   const syncModeUI = () => {
     story = loadStory();
-    // If phase transitioned to a non-bedroom Bab 2/3 scene, switch scene!
-    if ((story.chapter === 2 || story.chapter === 3) && NON_BEDROOM_PHASES.has(story.phase)) {
+    // If phase transitioned to a non-bedroom Bab 2/3/4 scene or Bab 4 walk scene, switch scene!
+    if (
+      ((story.chapter === 2 || story.chapter === 3 || story.chapter === 4) && NON_BEDROOM_PHASES.has(story.phase)) ||
+      (story.chapter === 4 && BAB4_WALK_PHASES.has(story.phase))
+    ) {
       clearRenLihatTimer();
+      clearTimeout(bab4PreBlackoutTimer);
       destroyed = true;
       renderCamera(body);
       return;
@@ -784,26 +950,30 @@ function renderBedroomScene(body) {
     const waitingKc = story.waiting === 'keychain_photo';
     const waitingRlWin = story.waiting === 'bab3_ren_lihat_window';
     const waitingRlDrawer = story.waiting === 'bab3_ren_lihat_drawer';
-    const readyToLeaveSchool = (story.chapter === 2 || story.chapter === 3) && story.phase === 'PAGI_BERANGKAT';
+    const readyToLeaveSchool = (story.chapter === 2 || story.chapter === 3 || story.chapter === 4) && story.phase === 'PAGI_BERANGKAT';
     const isMorning = story.timeOfDay === 'morning';
     const canSleep = story.done && !story.slept && !isMorning;
     const promptCurtain = isMorning && !story.curtainsOpen && !waitingTask && !waitingSelfie && !readyToLeaveSchool;
 
     const isBab2NightRec = story.chapter === 2 && !isMorning;
     const isBab3NightRec = story.chapter === 3 && !isMorning;
-    fogPatch.visible = !!(isBab2NightRec && ch.fogOnGlass && !fogCleared);
+    const isBab4PreBlackout = story.chapter === 4 && story.phase === 'REKAMAN_SEBELUM_GELAP' && !isMorning;
+    fogPatch.visible = !!((isBab2NightRec || isBab4PreBlackout) && ch.fogOnGlass && !fogCleared);
     fpGroup.visible = !!(isBab3NightRec && ch.fingerprintsOnWindow);
-    stickyGroup.visible = !!(isBab3NightRec && ch.stickyNoteVisible && story.phase === 'CAMERA_REKAMAN');
+    stickyGroup.visible = !!(
+      (isBab3NightRec && ch.stickyNoteVisible && story.phase === 'CAMERA_REKAMAN') ||
+      (isBab4PreBlackout && (story.flags.confrontCount || 0) >= 2)
+    );
     // Slightly open drawer in Bab 3 night (Ren Lihat / Rekaman)
     drawerGroup.position.z = isBab3NightRec && (waitingRlDrawer || story.phase === 'CAMERA_REKAMAN') ? 0.14 : 0;
     // Loose latch angle in Bab 3 night
     latch.rotation.z = isBab3NightRec ? 0.55 : 0;
-    // Shifted mug in Bab 2 night recording, back to original place in Bab 3!
+    // Shifted mug in Bab 2 night recording, back to original place in Bab 3/4!
     mug.position.set(isBab2NightRec && ch.movedMug ? -0.22 : 0.88, 0.92, isBab2NightRec && ch.movedMug ? -1.62 : -1.78);
     kcGroup.visible = !!story.flags.openedGift;
     bagGroup.visible = story.chapter >= 2;
 
-    if (vigEl && typeof ch.vignetteStrength === 'function' && (isBab2NightRec || isBab3NightRec)) {
+    if (vigEl && typeof ch.vignetteStrength === 'function' && (isBab2NightRec || isBab3NightRec || isBab4PreBlackout)) {
       vigEl.style.opacity = String(ch.vignetteStrength(story.flags));
     } else if (vigEl) {
       vigEl.style.opacity = '';
@@ -811,9 +981,10 @@ function renderBedroomScene(body) {
 
     wrap.classList.toggle('morning', isMorning && story.curtainsOpen);
     const tsBase = (story.timeLabel || (isMorning ? '06.12' : '02.47')).replace('.', ':');
-    // Bab 3 tunneling foreshadowing: timestamp drifts by +03s vs Chatcat clock
-    const tsLabel = story.chapter === 3 && !isMorning ? `${tsBase}:03` : tsBase;
+    // Bab 3 & Bab 4 tunneling foreshadowing: timestamp drifts by +03s vs Chatcat clock
+    const tsLabel = (story.chapter === 3 || story.chapter === 4) && !isMorning ? `${tsBase}:03` : tsBase;
     body.querySelector('.cam-rec').innerHTML = `<i class="cam-dot"></i> REC • ${tsLabel}`;
+    if (arsipBtn) arsipBtn.hidden = story.chapter < 4;
 
     photoRing.visible = waitingTask;
     kcRing.visible = waitingKc;
@@ -822,7 +993,14 @@ function renderBedroomScene(body) {
     rlDrawerRing.visible = waitingRlDrawer && renLihatDoneKind !== 'drawer';
     selfieBtn.hidden = !waitingSelfie;
     skipPhotoBtn.hidden = !(waitingTask || waitingKc);
-    papBar.hidden = !(waitingTask || waitingKc || waitingSelfie || waitingRlWin || waitingRlDrawer || canSleep || promptCurtain || readyToLeaveSchool);
+    papBar.hidden = !(waitingTask || waitingKc || waitingSelfie || waitingRlWin || waitingRlDrawer || canSleep || promptCurtain || readyToLeaveSchool || isBab4PreBlackout);
+
+    if (isBab4PreBlackout && !bab4PreBlackoutTimer && !bab4PreBlackoutTriggered) {
+      bab4PreBlackoutTimer = setTimeout(triggerBab4Blackout, 30000);
+    } else if (!isBab4PreBlackout && bab4PreBlackoutTimer) {
+      clearTimeout(bab4PreBlackoutTimer);
+      bab4PreBlackoutTimer = null;
+    }
 
     if (waitingRlWin && renLihatActiveKind !== 'window' && renLihatDoneKind !== 'window') {
       startRenLihatCountdown('window');
@@ -837,6 +1015,7 @@ function renderBedroomScene(body) {
     else if (waitingKc) papBarText.textContent = ch.keychainHint;
     else if (waitingRlWin || waitingRlDrawer) { /* managed by countdown */ }
     else if (readyToLeaveSchool) papBarText.textContent = ch.morningLeaveHint;
+    else if (isBab4PreBlackout) papBarText.textContent = ch.preBlackoutHint;
     else if (canSleep) papBarText.textContent = ch.sleepHint;
     else if (promptCurtain) papBarText.textContent = ch.morningHint;
   };
@@ -910,7 +1089,7 @@ function renderBedroomScene(body) {
       const waitingKc = story.waiting === 'keychain_photo';
       const isMorning = story.timeOfDay === 'morning';
       const canSleep = story.done && !story.slept && !isMorning;
-      const readyLeave = (story.chapter === 2 || story.chapter === 3) && story.phase === 'PAGI_BERANGKAT';
+      const readyLeave = (story.chapter === 2 || story.chapter === 3 || story.chapter === 4) && story.phase === 'PAGI_BERANGKAT';
       const dim = (waitingTask && id !== 'laptop') || (waitingKc && id !== 'bag');
       hotspotGroups.get(id).traverse((c) => {
         if (c.isMesh && c.material.emissive) {
@@ -979,8 +1158,8 @@ function renderBedroomScene(body) {
     story = loadStory();
     const ch = getCh();
 
-    // 1. Bab 2 & Bab 3 Morning: Click Door to leave for school -> walk to door first!
-    if ((story.chapter === 2 || story.chapter === 3) && story.phase === 'PAGI_BERANGKAT' && id === 'door') {
+    // 1. Bab 2, Bab 3 & Bab 4 Morning: Click Door to leave for school -> walk to door first!
+    if ((story.chapter === 2 || story.chapter === 3 || story.chapter === 4) && story.phase === 'PAGI_BERANGKAT' && id === 'door') {
       if (walkingToDoor) return;
       if (story.chapter === 3 && (atDoorBab3 || story.waiting !== 'bab3_leave_door')) {
         playClick();
@@ -1166,13 +1345,23 @@ function renderBedroomScene(body) {
     }
 
     playClick();
-    // Track explored objects in Bab 3 CAMERA_REKAMAN
+    // Track explored objects in Bab 3 CAMERA_REKAMAN & Bab 4 REKAMAN_SEBELUM_GELAP
     if (story.chapter === 3 && story.phase === 'CAMERA_REKAMAN' && id !== 'bed') {
       const sExp = loadStory();
       if (!Array.isArray(sExp.school.rekamanExplored)) sExp.school.rekamanExplored = [];
       if (!sExp.school.rekamanExplored.includes(id)) {
         sExp.school.rekamanExplored.push(id);
         saveStory(sExp, { silent: true });
+      }
+    }
+    if (story.chapter === 4 && story.phase === 'REKAMAN_SEBELUM_GELAP' && story.timeOfDay !== 'morning') {
+      if (id === 'stickyNote') {
+        const sEv = loadStory();
+        if (addEvidence(sEv.flags, 'ev_catatan_normal')) saveStory(sEv, { silent: true });
+      }
+      bab4PreBlackoutClicks += 1;
+      if (bab4PreBlackoutClicks >= 3 && !bab4PreBlackoutTriggered) {
+        setTimeout(triggerBab4Blackout, 1850);
       }
     }
     const isMorning = story.timeOfDay === 'morning';
@@ -1302,7 +1491,9 @@ function renderBedroomScene(body) {
               ? '06.12 • Pagi harinya...'
               : sNow.chapter === 3
                 ? '06.30 • Rabu pagi, tiga hari kemudian...'
-                : 'Pagi harinya...';
+                : sNow.chapter === 4
+                  ? '06.40 • Jumat pagi...'
+                  : 'Pagi harinya...';
         }
       },
     });
@@ -1312,13 +1503,19 @@ function renderBedroomScene(body) {
       showLine('Ulang tahunku yang ke-16. Ada pesan baru dari Ren di Chatcat.exe.');
     } else if (sNow.chapter === 3 && sNow.phase === 'PAGI_CHAT') {
       showLine('Hari Rabu, tiga hari setelah ulang tahun. Ada pesan baru dari Ren di Chatcat.exe.');
+    } else if (sNow.chapter === 4 && sNow.phase === 'PAGI_CHAT') {
+      showLine('Hari Jumat pagi. Ayah dan Ibu masih dinas sampai Minggu. Ada pesan baru dari Ren di Chatcat.exe.');
     } else {
       showLine('Sudah pagi. Klik tirai di jendela buat buka gorden.');
     }
   };
 
   const onStoryChange = () => {
-    if (!body.isConnected || destroyed) return;
+    if (!wrap.isConnected || !body.isConnected || destroyed) {
+      window.removeEventListener('happios:story-updated', onStoryChange);
+      window.removeEventListener('happios:state-loaded', onStoryChange);
+      return;
+    }
     syncModeUI();
   };
   window.addEventListener('happios:story-updated', onStoryChange);
@@ -1335,9 +1532,9 @@ function renderBedroomScene(body) {
   ro.observe(wrap);
   resize();
 
-  const nightBg = new THREE.Color(0x1e1830);
-  const dawnBg = new THREE.Color(0x4b3f66);
-  const brightBg = new THREE.Color(0x9f8ec2);
+  const nightBg = new THREE.Color(0x161b33);
+  const dawnBg = new THREE.Color(0x525782);
+  const brightBg = new THREE.Color(0x9cd4ff);
   const nightWall = new THREE.Color(0x6e5b8c);
   const brightWall = new THREE.Color(0xefe4f7);
   const nightWallAcc = new THREE.Color(0x635082);
@@ -1346,10 +1543,22 @@ function renderBedroomScene(body) {
   const brightFloor = new THREE.Color(0x9e7fa6);
   const nightCeil = new THREE.Color(0x33294a);
   const brightCeil = new THREE.Color(0xf6eefb);
-  const nightPaneCol = new THREE.Color(0x1a2242);
-  const morningPaneCol = new THREE.Color(0xbce6ff);
-  const nightPaneEm = new THREE.Color(0x1e2c59);
-  const morningPaneEm = new THREE.Color(0x9ad8ff);
+  const nightPaneCol = new THREE.Color(0x7fa6d4);
+  const morningPaneCol = new THREE.Color(0xd8f1ff);
+  const nightPaneEm = new THREE.Color(0x162447);
+  const morningPaneEm = new THREE.Color(0x88c8f5);
+  const byGrassNight = new THREE.Color(0x283a2e);
+  const byGrassDay = new THREE.Color(0x6ca35b);
+  const byPatioNight = new THREE.Color(0x4b4e5a);
+  const byPatioDay = new THREE.Color(0xcbc6bd);
+  const byFenceNight = new THREE.Color(0x4c5366);
+  const byFenceDay = new THREE.Color(0xe3ddd3);
+  const byFoliageNight = new THREE.Color(0x233829);
+  const byFoliageDay = new THREE.Color(0x4e8c4c);
+  const byNeighborNight = new THREE.Color(0x3a4052);
+  const byNeighborDay = new THREE.Color(0xe9e2d8);
+  const byLightNight = new THREE.Color(0xaec6f0);
+  const byLightDay = new THREE.Color(0xfff4dc);
   const bedCamPos = new THREE.Vector3(-1.15, 1.32, 0.85);
   const standCamPos = new THREE.Vector3(-0.18, 1.56, 0.22);
 
@@ -1357,8 +1566,9 @@ function renderBedroomScene(body) {
   let morningBlend = story.timeOfDay === 'morning' ? 1 : 0;
 
   const animate = (now) => {
-    if (!body.isConnected || destroyed) {
+    if (!wrap.isConnected || !body.isConnected || destroyed) {
       clearRenLihatTimer();
+      clearTimeout(bab4PreBlackoutTimer);
       bab3TenseAmb?.stop();
       bab3TenseAmb = null;
       if (camFlickerTimer) clearInterval(camFlickerTimer);
@@ -1404,6 +1614,25 @@ function renderBedroomScene(body) {
           openWindow(chatcatApp);
           return;
         }
+        if (story.chapter === 4) {
+          destroyed = true;
+          const s4 = loadStory();
+          const hasCallWalk = !!s4.flags?.callWalk;
+          runOsTimeskip({
+            time: '07.15',
+            text: hasCallWalk ? bab4SchoolScenes.departTimeskipCall : bab4SchoolScenes.departTimeskipWalk,
+            theme: 'dawn',
+            holdMs: 850,
+            onMidpoint: () => {
+              const sNext = loadStory();
+              sNext.phase = 'SEKOLAH_GERBANG';
+              sNext.timeLabel = '07.15';
+              saveStory(sNext, { silent: true });
+              if (body.isConnected) renderCamera(body);
+            },
+          });
+          return;
+        }
         destroyed = true;
         runOsGlitchSchoolTransition(() => {
           if (body.isConnected) renderCamera(body);
@@ -1430,17 +1659,19 @@ function renderBedroomScene(body) {
         walkingToWindow = false;
         atWindowNight = true;
         if (story.chapter === 3 && story.phase === 'CAMERA_REKAMAN' && !bab3RunnerDone) {
-          // Trigger optional Bab 3 runner outside window -> tense horror ambience + panic & slam curtain -> Call Ren or Sleep!
+          // Trigger optional Bab 3 runner visibly sprinting fast across backyard + rapid footsteps + eerie ambience!
           bab3PanicLocked = true;
-          backyardGroup.visible = true;
-          nightPane.material.transparent = true;
-          nightPane.material.opacity = 0.28;
           bab3Runner.visible = true;
-          bab3Runner.position.set(4.55, 0.02, -2.5);
+          bab3Runner.position.set(4.65, 0.0, -2.6);
+          bab3Runner.rotation.y = 0;
           bab3RunnerProg = 0;
+          bab3RunnerStepAccum = 0.08;
           bab3RunnerActive = true;
           bab3TenseAmb?.stop();
           bab3TenseAmb = startTenseAmbience();
+          setTimeout(() => {
+            if (body.isConnected && !destroyed) playJumpscareStinger();
+          }, 90);
           showLine(bab3NightWindowEvent.spotRunner, true);
           setTimeout(() => {
             if (!body.isConnected || destroyed) return;
@@ -1448,14 +1679,11 @@ function renderBedroomScene(body) {
             bab3CurtainOpen = false;
             atWindowNight = false;
             showLine(bab3NightWindowEvent.panicClose, true);
-          }, 1050);
+          }, 820);
           setTimeout(() => {
             if (!body.isConnected || destroyed) return;
             bab3RunnerActive = false;
             bab3Runner.visible = false;
-            backyardGroup.visible = false;
-            nightPane.material.transparent = false;
-            nightPane.material.opacity = 1;
             bab3RunnerDone = true;
             bab3PanicLocked = false;
 
@@ -1470,6 +1698,8 @@ function renderBedroomScene(body) {
                   bab3TenseAmb = null;
                   const s3 = loadStory();
                   s3.flags.nightWatch = true;
+                  s3.flags.calledRen = true;
+                  s3.flags.sleptDirect = false;
                   saveStory(s3, { silent: true });
                   showVnDialog('Iko (Telepon • Ren)', `"${ev.callIko}"`, [
                     {
@@ -1508,7 +1738,7 @@ function renderBedroomScene(body) {
                 },
               },
             ], true);
-          }, 2150);
+          }, 1700);
           return;
         }
         const chNow = getCh();
@@ -1524,7 +1754,7 @@ function renderBedroomScene(body) {
         }, 900);
       }
     } else {
-      const standing = (story.chapter === 2 || story.chapter === 3) && story.phase === 'PAGI_BERANGKAT';
+      const standing = (story.chapter === 2 || story.chapter === 3 || story.chapter === 4) && story.phase === 'PAGI_BERANGKAT';
       const targetPos = atDoorBab3 && standing
         ? new THREE.Vector3(-1.82, 1.56, -1.25)
         : atWindowNight
@@ -1534,6 +1764,10 @@ function renderBedroomScene(body) {
             : bedCamPos;
       camera.position.lerp(targetPos, 0.06);
     }
+    const baseRoomFov =
+      story.chapter === 4 && story.phase === 'REKAMAN_SEBELUM_GELAP' && story.timeOfDay !== 'morning'
+        ? (getCh().roomFov || 55)
+        : 62;
     if (renLihatZoomTarget) {
       let d = renLihatZoomTarget.yaw - yaw;
       while (d > Math.PI) d -= Math.PI * 2;
@@ -1542,8 +1776,8 @@ function renderBedroomScene(body) {
       pitch = THREE.MathUtils.lerp(pitch, renLihatZoomTarget.pitch, 0.14);
       camera.fov = THREE.MathUtils.lerp(camera.fov, renLihatZoomTarget.fov, 0.14);
       camera.updateProjectionMatrix();
-    } else if (Math.abs(camera.fov - 62) > 0.2) {
-      camera.fov = THREE.MathUtils.lerp(camera.fov, 62, 0.12);
+    } else if (Math.abs(camera.fov - baseRoomFov) > 0.2) {
+      camera.fov = THREE.MathUtils.lerp(camera.fov, baseRoomFov, 0.12);
       camera.updateProjectionMatrix();
     }
     camera.rotation.y = yaw;
@@ -1557,11 +1791,16 @@ function renderBedroomScene(body) {
       if (fogCleared && fogOpacity < 0.02) fogPatch.visible = false;
     }
 
-    // Animate optional Bab 3 sprinting humanoid silhouette outside window
+    // Animate optional Bab 3 fast full-body sprint across backyard + rapid footsteps!
     if (bab3RunnerActive) {
-      bab3RunnerProg = Math.min(1, bab3RunnerProg + dt * 0.95);
-      bab3Runner.position.z = THREE.MathUtils.lerp(-2.5, 3.6, bab3RunnerProg);
-      animateHumanoidWalk(bab3Runner, bab3RunnerProg * Math.PI * 10, 1.05);
+      bab3RunnerProg = Math.min(1, bab3RunnerProg + dt * 1.85);
+      bab3Runner.position.z = THREE.MathUtils.lerp(-2.6, 4.2, bab3RunnerProg);
+      animateHumanoidRun(bab3Runner, bab3RunnerProg * Math.PI * 9.5);
+      bab3RunnerStepAccum += dt;
+      if (bab3RunnerStepAccum >= 0.115 && bab3RunnerProg < 0.94) {
+        bab3RunnerStepAccum = 0;
+        playFootstep(bab3RunnerProg > 0.62);
+      }
     }
 
     const isMorning = story.timeOfDay === 'morning';
@@ -1607,8 +1846,8 @@ function renderBedroomScene(body) {
     const roomBright = morningBlend * 0.28 + morningOpen * 0.72;
     scene.background.copy(nightBg).lerp(dawnBg, morningBlend).lerp(brightBg, morningOpen);
     scene.fog.color.copy(scene.background);
-    scene.fog.near = THREE.MathUtils.lerp(4.5, 7.5, morningOpen);
-    scene.fog.far = THREE.MathUtils.lerp(11.5, 18.0, morningOpen);
+    scene.fog.near = THREE.MathUtils.lerp(5.5, 9.5, morningOpen);
+    scene.fog.far = THREE.MathUtils.lerp(20.0, 29.0, morningOpen);
 
     wallMat.color.copy(nightWall).lerp(brightWall, roomBright);
     wallAccentMat.color.copy(nightWallAcc).lerp(brightWallAcc, roomBright);
@@ -1617,6 +1856,18 @@ function renderBedroomScene(body) {
 
     nightPane.material.color.copy(nightPaneCol).lerp(morningPaneCol, morningBlend);
     nightPane.material.emissive.copy(nightPaneEm).lerp(morningPaneEm, morningBlend * (0.45 + 0.55 * morningOpen));
+    nightPane.material.opacity = THREE.MathUtils.lerp(0.14, 0.2, morningBlend);
+
+    // Sync outdoor backyard lighting, colors & night sky with day/night cycle
+    byGrassMat.color.copy(byGrassNight).lerp(byGrassDay, morningBlend);
+    byPatioMat.color.copy(byPatioNight).lerp(byPatioDay, morningBlend);
+    byFenceMat.color.copy(byFenceNight).lerp(byFenceDay, morningBlend);
+    byFoliageMat.color.copy(byFoliageNight).lerp(byFoliageDay, morningBlend);
+    byNeighborMat.color.copy(byNeighborNight).lerp(byNeighborDay, morningBlend);
+    backyardLight.color.copy(byLightNight).lerp(byLightDay, morningBlend);
+    backyardLight.intensity = THREE.MathUtils.lerp(1.35, 3.1, morningBlend);
+    moonDiscMat.opacity = Math.max(0, 0.88 * (1 - morningBlend * 1.35));
+    starMat.opacity = Math.max(0, 0.72 * (1 - morningBlend * 1.45));
 
     ambient.intensity = THREE.MathUtils.lerp(0.72, 1.85, roomBright);
     ceilingLight.intensity = THREE.MathUtils.lerp(0.85, 0.4, morningOpen);

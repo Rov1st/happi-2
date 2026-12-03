@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createHumanoid } from './humanoid.js';
 
 const mat = (color, opts = {}) =>
   new THREE.MeshStandardMaterial({ color, roughness: 0.82, metalness: 0.06, ...opts });
@@ -49,11 +50,67 @@ function makeRukoStrip(specs) {
   const totalW = specs.length * unitW;
   specs.forEach((sp, i) => {
     const ux = -totalW / 2 + unitW / 2 + i * unitW;
-    const body = new THREE.Mesh(new THREE.BoxGeometry(unitW - 0.08, 6.2, 5.2), mat(sp.wall));
-    body.position.set(ux, 3.1, 0);
-    // Ground-floor rolling door / shopfront
-    const shopFront = new THREE.Mesh(new THREE.BoxGeometry(unitW - 0.55, 2.35, 0.14), mat(sp.door || 0x768596, { metalness: 0.25 }));
-    shopFront.position.set(ux, 1.18, 2.62);
+    if (sp.openInterior) {
+      // Open ground floor Ruko (e.g., Ruko Bakso Mie buka malam hari!): recessed lit shop room + counter + Mang Bakso!
+      const upperBody = new THREE.Mesh(new THREE.BoxGeometry(unitW - 0.08, 3.65, 5.2), mat(sp.wall));
+      upperBody.position.set(ux, 4.38, 0);
+      const backW = new THREE.Mesh(new THREE.BoxGeometry(unitW - 0.08, 2.55, 0.2), mat(0xf6eedf));
+      backW.position.set(ux, 1.28, -2.5);
+      const sideL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.55, 5.2), mat(0xefe6d5));
+      sideL.position.set(ux - (unitW - 0.16) / 2, 1.28, 0);
+      const sideR = sideL.clone();
+      sideR.position.x = ux + (unitW - 0.16) / 2;
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(unitW - 0.2, 5.1), mat(0xcfc8bc));
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.set(ux, 0.03, 0);
+      const counter = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.96, 0.72), mat(0x7c4c2b));
+      counter.position.set(ux - 0.75, 0.48, 1.35);
+      const glassCase = new THREE.Mesh(
+        new THREE.BoxGeometry(0.88, 0.56, 0.62),
+        mat(0xdff2ff, { transparent: true, opacity: 0.42, roughness: 0.14 }),
+      );
+      glassCase.position.set(ux - 1.05, 1.24, 1.35);
+      const soupPot = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24, 0.22, 0.34, 14),
+        mat(0xcfd6de, { metalness: 0.72, roughness: 0.25 }),
+      );
+      soupPot.position.set(ux - 0.28, 1.12, 1.35);
+      // Warm dining table & chairs inside the open ruko
+      const tbl = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.07, 0.76), mat(0x785436));
+      tbl.position.set(ux + 0.95, 0.76, 0.35);
+      const tblLeg = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.72, 0.48), mat(0x5a3e27));
+      tblLeg.position.set(ux + 0.95, 0.36, 0.35);
+      const teaGlass = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.045, 0.038, 0.13, 10),
+        mat(0xc8823c, { transparent: true, opacity: 0.8 }),
+      );
+      teaGlass.position.set(ux + 0.95, 0.86, 0.35);
+      const mangBakso = createHumanoid({
+        shirtCol: 0x4b6a58,
+        pantsCol: 0x343844,
+        apronCol: 0xd9c7a8,
+        capCol: 0x3c4352,
+        hairStyle: 'short',
+        scale: 1.0,
+      });
+      mangBakso.position.set(ux - 0.75, 0.04, 0.48);
+      mangBakso.rotation.y = 0.1;
+      const rukoLamp = new THREE.PointLight(0xffd27a, 3.4, 16, 1.2);
+      rukoLamp.position.set(ux, 2.35, 1.45);
+      const bulb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.11, 8, 8),
+        mat(0xfff4c8, { emissive: 0xffd275, emissiveIntensity: 1.0 }),
+      );
+      bulb.position.set(ux, 2.42, 1.45);
+      g.add(upperBody, backW, sideL, sideR, floor, counter, glassCase, soupPot, tbl, tblLeg, teaGlass, mangBakso, rukoLamp, bulb);
+    } else {
+      const body = new THREE.Mesh(new THREE.BoxGeometry(unitW - 0.08, 6.2, 5.2), mat(sp.wall));
+      body.position.set(ux, 3.1, 0);
+      // Ground-floor rolling door / shopfront
+      const shopFront = new THREE.Mesh(new THREE.BoxGeometry(unitW - 0.55, 2.35, 0.14), mat(sp.door || 0x768596, { metalness: 0.25 }));
+      shopFront.position.set(ux, 1.18, 2.62);
+      g.add(body, shopFront);
+    }
     // Colorful awning canopy
     const awning = new THREE.Mesh(new THREE.BoxGeometry(unitW - 0.2, 0.22, 0.95), mat(sp.awning));
     awning.position.set(ux, 2.55, 2.95);
@@ -71,7 +128,7 @@ function makeRukoStrip(specs) {
     // Roof parapet + AC unit
     const parapet = new THREE.Mesh(new THREE.BoxGeometry(unitW - 0.04, 0.42, 5.35), mat(0xd8d3ca));
     parapet.position.set(ux, 6.38, 0);
-    g.add(body, shopFront, awning, sign, parapet);
+    g.add(awning, sign, parapet);
   });
   return g;
 }
@@ -200,7 +257,7 @@ const TOWER_TINTS = [0xe8edf2, 0xf0ebe4, 0xdce4ee, 0xeae5ec, 0xe3e8e6];
 // 1. DENSE URBAN BACKDROP FOR WALK-HOME SCENE (PULANG_JALAN)
 //    Keeps inner neighborhood identical, packs outer ring with ruko, gedung, pabrik, rumah!
 // =========================================================
-export function addWalkHomeCityBackdrop(scene) {
+export function addWalkHomeCityBackdrop(scene, { excludeBox = null, openBaksoRuko = false } = {}) {
   const winTex = makeWindowGridTexture();
 
   // A. Ruko / Toko Strips along the Main Road (outside the inner neighborhood!)
@@ -208,7 +265,7 @@ export function addWalkHomeCityBackdrop(scene) {
     { name: 'MINIMARKET', signBg: '#1e5aa8', awning: 0xd94141, wall: 0xf4f2ed },
     { name: 'FOTOKOPI',   signBg: '#2e7d5b', awning: 0x2e7d5b, wall: 0xedf2f5 },
     { name: 'APOTEK',     signBg: '#1f7a8c', awning: 0x1f7a8c, wall: 0xf6f5f0 },
-    { name: 'BAKSO MIE',  signBg: '#c95c2d', awning: 0xd98a2b, wall: 0xf7efe4 },
+    { name: 'BAKSO MIE',  signBg: '#c95c2d', awning: 0xd98a2b, wall: 0xf7efe4, openInterior: openBaksoRuko },
   ]);
   rukoWest.position.set(-19.5, 0, -18.5);
   scene.add(rukoWest);
@@ -254,6 +311,15 @@ export function addWalkHomeCityBackdrop(scene) {
     [-25, -4], [-32, -4], [28, -4], [35, -4],
   ];
   outerHouses.forEach(([hx, hz], idx) => {
+    if (
+      excludeBox &&
+      hx >= excludeBox.minX &&
+      hx <= excludeBox.maxX &&
+      hz >= excludeBox.minZ &&
+      hz <= excludeBox.maxZ
+    ) {
+      return;
+    }
     const stories = idx % 3 === 0 ? 1 : 2;
     const h = makeOuterHouse(
       5.2 + (idx % 3) * 0.4,

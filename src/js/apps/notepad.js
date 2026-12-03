@@ -1,3 +1,6 @@
+import { openWindow } from '../window-manager.js';
+import { playClick } from '../sound.js';
+
 const LETTERS = {
   en: [
     'Hi Iko,',
@@ -91,6 +94,43 @@ const SVG_CAKE = `
   <rect x="2" y="22" width="22" height="1" fill="#8b5a74"/>
 </svg>`;
 
+const GIFT_DATA = {
+  badge: '★ HADIAH ★',
+  topText: 'Hadiah yang aku kasih baru bisa ini doang, game website sama art yang aku bikin buat ulang tahun kamu.',
+  image: '/assets/photos/hi-birthday-art.jpg',
+  bottomText: 'Sisa hadiah nya menyusul yah. Harusnya tanggal 15 udah bisa dikirim',
+};
+
+export const hiGiftApp = {
+  id: 'hi-gift',
+  icon: '🎁',
+  title: 'Hadiah.txt',
+  width: 500,
+  height: 580,
+  render(body) {
+    body.classList.add('hi-body');
+    body.innerHTML = `
+      <div class="hi-gingham">
+        <div class="hi-card hi-gift-card">
+          ${SVG_BOW}
+          <div class="hi-deco hi-deco-tl">${SVG_FLOWER}</div>
+          <div class="hi-deco hi-deco-tr">${SVG_SPARKLE}</div>
+          <div class="hi-deco hi-deco-ml">${SVG_SPARKLE}</div>
+          <div class="hi-deco hi-deco-mr">${SVG_FLOWER}</div>
+          <div class="hi-top-row">
+            <div class="hi-badge">${GIFT_DATA.badge}</div>
+          </div>
+          <p class="hi-text hi-gift-text">${GIFT_DATA.topText}</p>
+          <div class="hi-gift-art-wrap">
+            <img class="hi-gift-art" src="${GIFT_DATA.image}" alt="Birthday art" />
+          </div>
+          <p class="hi-text hi-gift-text hi-gift-bottom">${GIFT_DATA.bottomText}</p>
+          <div class="hi-cake-wrap">${SVG_CAKE}</div>
+        </div>
+      </div>`;
+  },
+};
+
 export const notepadApp = {
   id: 'hi',
   icon: '📄',
@@ -119,6 +159,9 @@ export const notepadApp = {
             </div>
           </div>
           <div class="hi-text size-md"></div>
+          <div class="hi-next-wrap">
+            <button class="hi-next-btn" type="button" aria-label="Next" title="Next">→</button>
+          </div>
           <div class="hi-cake-wrap">${SVG_CAKE}</div>
         </div>
       </div>`;
@@ -153,6 +196,12 @@ export const notepadApp = {
         textEl.classList.add(`size-${sz}`);
         body.querySelectorAll('.hi-size-btn').forEach((b) => b.classList.toggle('active', b === btn));
       });
+    });
+
+    body.querySelector('.hi-next-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      playClick();
+      openWindow(hiGiftApp);
     });
 
     // Click anywhere on the card to reveal all text instantly if still typing

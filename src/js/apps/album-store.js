@@ -30,8 +30,9 @@ export function getRemainingPhotos(collected) {
   return albumConfig.photos.filter((p) => !set.has(p.id));
 }
 
-// Only real memories (answer === 'yes') belong in My Album; 'no' photos are traps/decoys
+// Determines whether a collected photo belongs in My Album (explicit saveToAlbum overrides answer)
 export function isRealMemory(photo) {
+  if (typeof photo.saveToAlbum === 'boolean') return photo.saveToAlbum;
   return String(photo.answer).toLowerCase() !== 'no';
 }
 

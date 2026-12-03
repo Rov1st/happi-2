@@ -16,8 +16,18 @@ const show = (id) => {
 };
 
 const exitFullscreen = () => {
+  navigator.keyboard?.unlock?.();
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
 };
+
+// Keep single-press Esc for in-game pause/pointer-lock; require holding Esc to exit fullscreen (Chromium Keyboard Lock API)
+document.addEventListener('fullscreenchange', () => {
+  if (document.fullscreenElement) {
+    navigator.keyboard?.lock?.(['Escape']).catch(() => {});
+  } else {
+    navigator.keyboard?.unlock?.();
+  }
+});
 
 function shutdown() {
   stopMusic();

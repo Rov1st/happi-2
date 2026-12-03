@@ -109,45 +109,51 @@ function makeResidentialLot({
   roofCol = 0x4b586e,
   brickCol = 0xc99c7c,
   openGate = false,
+  litWindows = false,
+  fenceOnly = false,
 } = {}) {
   const g = new THREE.Group();
   const h = stories === 2 ? 5.1 : 3.2;
   const houseW = lotW - 0.35;
   const houseD = 4.8;
 
-  const houseBody = new THREE.Mesh(
-    new THREE.BoxGeometry(houseW, h, houseD),
-    mat(wallTint, wallTex ? { map: wallTex } : {}),
-  );
-  houseBody.position.set(0, h / 2, -3.2);
+  if (!fenceOnly) {
+    const houseBody = new THREE.Mesh(
+      new THREE.BoxGeometry(houseW, h, houseD),
+      mat(wallTint, wallTex ? { map: wallTex } : {}),
+    );
+    houseBody.position.set(0, h / 2, -3.2);
 
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(houseW, houseD) * 0.78, 1.35, 4), mat(roofCol));
-  roof.rotation.y = Math.PI / 4;
-  roof.position.set(0, h + 0.65, -3.2);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(houseW, houseD) * 0.78, 1.35, 4), mat(roofCol));
+    roof.rotation.y = Math.PI / 4;
+    roof.position.set(0, h + 0.65, -3.2);
 
-  const porchRoof = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.14, 0.9), mat(0xe8e4dc));
-  porchRoof.position.set(-0.85, 2.35, -0.55);
-  const frontDoor = new THREE.Mesh(new THREE.BoxGeometry(0.86, 2.05, 0.08), mat(0x5c3e2e));
-  frontDoor.position.set(-0.85, 1.03, -0.82);
-  const doorHandle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.06), mat(0xd8d8d8));
-  doorHandle.position.set(-0.56, 1.0, -0.76);
+    const porchRoof = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.14, 0.9), mat(0xe8e4dc));
+    porchRoof.position.set(-0.85, 2.35, -0.55);
+    const frontDoor = new THREE.Mesh(new THREE.BoxGeometry(0.86, 2.05, 0.08), mat(0x5c3e2e));
+    frontDoor.position.set(-0.85, 1.03, -0.82);
+    const doorHandle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.06), mat(0xd8d8d8));
+    doorHandle.position.set(-0.56, 1.0, -0.76);
 
-  const winMat = mat(0x8ab4cf, { roughness: 0.25, metalness: 0.25 });
-  const frameMat = mat(0xf5f5f5);
-  const win1Frame = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.12, 0.16), frameMat);
-  win1Frame.position.set(0.95, 1.42, -0.8);
-  const win1Glass = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.92, 0.18), winMat);
-  win1Glass.position.copy(win1Frame.position);
-  g.add(houseBody, roof, porchRoof, frontDoor, doorHandle, win1Frame, win1Glass);
+    const winMat = litWindows
+      ? mat(0xfff0b8, { emissive: 0xffd275, emissiveIntensity: 0.82, roughness: 0.3 })
+      : mat(0x8ab4cf, { roughness: 0.25, metalness: 0.25 });
+    const frameMat = mat(0xf5f5f5);
+    const win1Frame = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.12, 0.16), frameMat);
+    win1Frame.position.set(0.95, 1.42, -0.8);
+    const win1Glass = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.92, 0.18), winMat);
+    win1Glass.position.copy(win1Frame.position);
+    g.add(houseBody, roof, porchRoof, frontDoor, doorHandle, win1Frame, win1Glass);
 
-  if (stories === 2) {
-    [-0.85, 0.95].forEach((wx) => {
-      const wF = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.98, 0.14), frameMat);
-      wF.position.set(wx, 3.65, -0.8);
-      const wG = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.8, 0.16), winMat);
-      wG.position.copy(wF.position);
-      g.add(wF, wG);
-    });
+    if (stories === 2) {
+      [-0.85, 0.95].forEach((wx) => {
+        const wF = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.98, 0.14), frameMat);
+        wF.position.set(wx, 3.65, -0.8);
+        const wG = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.8, 0.16), winMat);
+        wG.position.copy(wF.position);
+        g.add(wF, wG);
+      });
+    }
   }
 
   const yard = new THREE.Mesh(new THREE.PlaneGeometry(lotW - 0.1, 2.2), mat(0x9ab88a));
@@ -220,7 +226,7 @@ function makeWarungKelontong(signTex, closed = false) {
   });
   g.add(roof);
 
-  const signBoard = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.72), new THREE.MeshBasicMaterial({ map: signTex }));
+  const signBoard = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.72), mat(0xffffff, { map: signTex, roughness: 0.75 }));
   signBoard.position.set(0, 2.48, 1.98);
   g.add(signBoard);
 
@@ -298,7 +304,10 @@ function makeWarungKelontong(signTex, closed = false) {
  * - Z = -10.0  : Main Asphalt Street + Zebra Cross + Moving Car
  * - Z <= -14.3 : Tight Neighborhood Houses, Warung Bu Sari, Ruko Strips, Factories, Towers & Dense City Skyline
  */
-export function buildUnifiedSchoolAndNeighborhood(scene, { closedWarung = false, showLobbyBeacon = false } = {}) {
+export function buildUnifiedSchoolAndNeighborhood(
+  scene,
+  { closedWarung = false, showLobbyBeacon = false, bab4Exterior = false, openBaksoRuko = false } = {},
+) {
   const tileTex = makeTileWallTexture();
   const gateSignTex = makeGateSignTexture();
   const warungSignTex = makeWarungSignTexture();
@@ -409,10 +418,13 @@ export function buildUnifiedSchoolAndNeighborhood(scene, { closedWarung = false,
   trim.position.set(0, 4.02, -4.5);
   const gRoof = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.65, 1.8), roofMat);
   gRoof.position.set(0, 5.75, -4.5);
-  const signFront = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 1.2), new THREE.MeshBasicMaterial({ map: gateSignTex }));
+  const signMat = bab4Exterior
+    ? mat(0xffffff, { map: gateSignTex, roughness: 0.7 })
+    : new THREE.MeshBasicMaterial({ map: gateSignTex });
+  const signFront = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 1.2), signMat);
   signFront.position.set(0, 4.75, -5.17);
   signFront.rotation.y = Math.PI; // Faces street (-Z) for arriving students!
-  const signBack = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 1.2), new THREE.MeshBasicMaterial({ map: gateSignTex }));
+  const signBack = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 1.2), signMat);
   signBack.position.set(0, 4.75, -3.83); // Faces courtyard (+Z) for leaving students!
   gateGroup.add(pilL, pilR, beam, trim, gRoof, signFront, signBack);
   scene.add(gateGroup);
@@ -485,6 +497,10 @@ export function buildUnifiedSchoolAndNeighborhood(scene, { closedWarung = false,
   carCab.position.set(-0.08, 0.98, 0);
   carGroup.add(carBody, carCab);
   carGroup.position.set(-20, 0, -11.4);
+  if (bab4Exterior) {
+    pakAnto.visible = false;
+    carGroup.visible = false;
+  }
   scene.add(carGroup);
 
   // ---------- 3. TIGHTLY PACKED NEIGHBORHOOD HOUSES (IDENTICAL IN ARRIVAL & WALK-HOME!) ----------
@@ -510,13 +526,26 @@ export function buildUnifiedSchoolAndNeighborhood(scene, { closedWarung = false,
     { x: -4.2, z: -49.8, ry: -Math.PI / 2, stories: 1, wallTint: 0xf3ece2, roofCol: 0xb55d47, brickCol: 0xc49a7c },
     { x: -4.2, z: -55.4, ry: -Math.PI / 2, stories: 2, wallTint: 0xf2f4f7, roofCol: 0x46566e, brickCol: 0xd5d0c8 },
 
-    { x: -11.8, z: -45.6, ry: Math.PI / 2, stories: 2, wallTint: 0xf5f3ee, roofCol: 0x506078, brickCol: 0xd5d0c8 },
-    { x: -11.8, z: -51.8, ry: Math.PI / 2, stories: 2, wallTint: 0xfaf5f8, roofCol: 0x6e5b8c, brickCol: 0xe2dce8, openGate: true },
-    { x: -11.8, z: -57.4, ry: Math.PI / 2, stories: 1, wallTint: 0xf4eee6, roofCol: 0xb05a46, brickCol: 0xc99c7c },
+    { x: -11.8, z: -45.6, ry: Math.PI / 2, stories: 2, wallTint: 0xf5f3ee, roofCol: 0x506078, brickCol: 0xd5d0c8, isSouthNeighbor: true },
+    { x: -11.8, z: -51.8, ry: Math.PI / 2, stories: 2, wallTint: 0xfaf5f8, roofCol: 0x6e5b8c, brickCol: 0xe2dce8, openGate: true, isIkoHouse: true },
+    { x: -11.8, z: -57.4, ry: Math.PI / 2, stories: 1, wallTint: 0xf4eee6, roofCol: 0xb05a46, brickCol: 0xc99c7c, isNorthNeighbor: true },
   ];
   lots.forEach((cfg) => {
-    const lot = makeResidentialLot({ ...cfg, wallTex: tileTex });
-    lot.position.set(cfg.x, 0, cfg.z);
+    const isIko = !!cfg.isIkoHouse;
+    if (bab4Exterior && isIko) return; // Bab 4 builds Iko's full gapless fence + interactive hinged gate directly!
+    const zPos = bab4Exterior && cfg.isNorthNeighbor
+      ? -63.2
+      : bab4Exterior && cfg.isSouthNeighbor
+        ? -43.2
+        : cfg.z;
+    const lot = makeResidentialLot({
+      ...cfg,
+      wallTex: tileTex,
+      openGate: cfg.openGate,
+      fenceOnly: false,
+      litWindows: bab4Exterior && !isIko,
+    });
+    lot.position.set(cfg.x, 0, zPos);
     lot.rotation.y = cfg.ry;
     scene.add(lot);
   });
@@ -526,6 +555,21 @@ export function buildUnifiedSchoolAndNeighborhood(scene, { closedWarung = false,
   warung.position.set(-12.4, 0, -38.0);
   warung.rotation.y = Math.PI / 2;
   scene.add(warung);
+
+  // Rumah Ren — di luar neighborhood, sebelah kiri jalan masuk neighborhood, pinggir jalan lurus sekolah!
+  const renHouseExt = makeResidentialLot({
+    lotW: 5.8,
+    stories: 1,
+    wallTex: tileTex,
+    wallTint: 0xd6d4d0,
+    roofCol: 0x383e4e,
+    brickCol: 0x6b707d,
+    openGate: true,
+    litWindows: bab4Exterior,
+  });
+  renHouseExt.position.set(2.8, 0, -16.6);
+  renHouseExt.rotation.y = 0; // Faces South (+Z) onto the straight school road Z = -10.0!
+  scene.add(renHouseExt);
 
   // Utility poles & overhead power lines
   const poleCoords = [
@@ -560,7 +604,10 @@ export function buildUnifiedSchoolAndNeighborhood(scene, { closedWarung = false,
   });
 
   // Dense urban backdrop (ruko, factories, water tower, BTS, outer houses, city towers)
-  const disposeCity = addWalkHomeCityBackdrop(scene);
+  const disposeCity = addWalkHomeCityBackdrop(scene, {
+    excludeBox: bab4Exterior ? { minX: -32.5, maxX: -10.5, minZ: -64.5, maxZ: -47.0 } : null,
+    openBaksoRuko,
+  });
 
   return {
     gateGroup,

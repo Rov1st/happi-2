@@ -3,6 +3,7 @@ import { apps } from './apps/index.js';
 import { handleSearch } from './easter-egg.js';
 import { showMenu } from './context-menu.js';
 import { loadStory } from './story.js';
+import { openEndingGallery } from './apps/ending-gallery.js';
 
 let started = false;
 const STORAGE_KEY = 'happios-icon-grid';
@@ -219,8 +220,13 @@ export function initDesktop() {
       { label: 'Show desktop', action: minimizeAll },
       { label: 'Close all windows', action: closeAll },
       'sep',
+      { label: '🏆 Galeri Ending', action: () => openEndingGallery() },
       { label: 'About happiOS', action: () => openWindow(aboutApp) },
     ]);
+  });
+
+  document.getElementById('btn-gallery')?.addEventListener('click', () => {
+    openEndingGallery();
   });
 
   const desktopEl = document.getElementById('screen-desktop');

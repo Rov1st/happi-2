@@ -49,6 +49,35 @@ export const DEFAULT_FLAGS = () => ({
   evidence: [],
   evidenceCount: 0,
   sawGhostCursorB3: false,
+  // Bab 4 flags (Bagian 9.1)
+  calledRen: false,
+  sleptDirect: false,
+  callWalk: false,
+  calledRenBlackout: false,
+  waitedInRoom: false,
+  askedRenWhere: false,
+  blackoutStarted: false,
+  hidSuccess: false,
+  caughtCount: 0,
+  mcbRestored: false,
+  bab4McbStep: null,
+  bab4HasScissors: false,
+  intruderGaveUp: false,
+  silencedPhone: false,
+  answeredCallHiding: false,
+  openedDoorForRen: false,
+  keptRenOutside: false,
+  flashBatteryLeft: 62,
+  // Bab 5 & Secret Easter Egg flags (Bagian 3.1, 10, 14.1)
+  foundLaptopEasterEgg: false,
+  endingBand: '',
+  forcedBand: '',
+  windowBoarded: false,
+  doorLocked: false,
+  renStayedAtHome: false,
+  setBoundary: false,
+  endingUnlocked: [],
+  caughtInChase: 0,
 });
 
 export const DEFAULT_STORY = () => ({
@@ -120,7 +149,7 @@ export function addEvidence(flags, evId) {
   if (!Array.isArray(flags.evidence)) flags.evidence = [];
   if (flags.evidence.includes(evId)) return false;
   flags.evidence.push(evId);
-  flags.evidenceCount = Math.min(20, flags.evidence.length);
+  flags.evidenceCount = Math.min(30, flags.evidence.length);
   return true;
 }
 
@@ -130,16 +159,20 @@ export function applyFlagEffects(flags, effects = {}, chapter = 1) {
       addEvidence(flags, v);
       continue;
     }
-    if (typeof v === 'boolean') {
+    if (typeof v === 'boolean' || typeof v === 'string') {
       flags[k] = v;
     } else if (typeof v === 'number') {
       let next = (Number(flags[k]) || 0) + v;
       if (k === 'lookedBackCount' || k === 'overheardCount' || k === 'askedHelp' || k === 'checkInCount' || k === 'lateReply') {
         next = Math.max(0, Math.min(3, next));
-      } else if (k === 'confrontCount' || k === 'contradiction' || k === 'cracked') {
+      } else if (k === 'confrontCount' || k === 'contradiction' || k === 'cracked' || k === 'caughtCount' || k === 'caughtInChase') {
         next = Math.max(0, Math.min(5, next));
-      } else if (k === 'suspicion' || k === 'affection' || k === 'evidenceCount') {
+      } else if (k === 'flashBatteryLeft') {
+        next = Math.max(0, Math.min(62, v));
+      } else if (k === 'suspicion' || k === 'affection') {
         next = Math.max(0, Math.min(20, next));
+      } else if (k === 'evidenceCount') {
+        next = Math.max(0, Math.min(30, next));
       } else if (k === 'slip') {
         next = Math.max(0, Math.min(chapter === 2 ? 3 : 10, next));
       } else {
@@ -189,7 +222,7 @@ export function completeChapterBySleeping() {
   const nextPhase =
     hasNext && nextChapter === 2
       ? 'PAGI_RUMAH'
-      : hasNext && nextChapter === 3
+      : hasNext && (nextChapter === 3 || nextChapter === 4)
         ? 'PAGI_CHAT'
         : 'MORNING_FREE';
   const nextTime =
@@ -197,7 +230,14 @@ export function completeChapterBySleeping() {
       ? '06.12'
       : hasNext && nextChapter === 3
         ? '06.30'
-        : '';
+        : hasNext && nextChapter === 4
+          ? '06.40'
+          : '';
+
+  const carriedFlags = { ...DEFAULT_FLAGS(), ...s.flags };
+  if (finishedChapter === 3 && !carriedFlags.calledRen) {
+    carriedFlags.sleptDirect = true;
+  }
 
   const nextStoryState = {
     ...DEFAULT_STORY(),
@@ -205,7 +245,7 @@ export function completeChapterBySleeping() {
     phase: nextPhase,
     timeLabel: nextTime,
     ptr: hasNext ? 0 : s.ptr,
-    flags: { ...DEFAULT_FLAGS(), ...s.flags },
+    flags: carriedFlags,
     log: hasNext ? [] : s.log,
     waiting: null,
     unread: hasNext,

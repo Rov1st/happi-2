@@ -1,5 +1,5 @@
 // ========================================
-// CATATAN IKO — Daftar Bukti (Bab 2 & Bab 3)
+// CATATAN IKO — Daftar Bukti (Bab 2, Bab 3 & Bab 4)
 // ========================================
 
 export const EVIDENCE_ENTRIES = {
@@ -19,4 +19,18 @@ export const EVIDENCE_ENTRIES = {
   ev_slip_raka:     { chapter: 3, text: 'Ren menyebut nama Raka padahal tidak pernah kusebut di chat.' },
   ev_gerendel:      { chapter: 3, text: 'Gerendel jendela longgar padahal aku yakin sudah kukunci.' },
   ev_laci:          { chapter: 3, text: 'Urutan isi laci kamarku berubah.' },
+
+  // Bab 4 (Bagian 9.2)
+  ev_slip_matilampu:   { chapter: 4, text: 'Ren tahu soal mati lampu sebelum terjadi.' },
+  ev_slip_mcb:         { chapter: 4, text: 'Ren tahu letak MCB di rumahku.' },
+  ev_slip_ortu:        { chapter: 4, text: 'Ren tahu jadwal orang tuaku.' },
+  ev_napas_lampu:      { chapter: 4, text: 'Napas Ren berat padahal bilang di rumah.' },
+  ev_mcb_turun:        { chapter: 4, text: 'Tuas MCB diturunkan manual.' },
+  ev_listrik_sengaja:  { chapter: 4, text: 'Lampu rumah sebelah masih nyala.' },
+  ev_gerendel_rusak:   { chapter: 4, text: 'Gerendel jendela dicongkel dari luar.' },
+  ev_kain_hitam:       { chapter: 4, text: 'Sobekan kain hitam di kusen jendela.' },
+  ev_gantungan_kembar: { chapter: 4, text: 'Gantungan kucing kembar di lantai dekat jendela.' },
+  ev_catatan_normal:   { chapter: 4, text: 'Catatan: "Aku harus lebih normal. Jangan sampai ketahuan."' },
+  ev_arsip:            { chapter: 4, text: 'Arsip rekaman ada sejak sebelum aku pakai Camera.exe.' },
+  ev_obsesi_iko:       { chapter: 4, text: 'Aku menyimpan foto Ren sebanyak ini.' },
 };

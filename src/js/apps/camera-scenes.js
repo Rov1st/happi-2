@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { bab2Classroom, bab2WalkHome } from '../../data/bab2-scenes.js';
 import { bab3Classroom, bab3WalkHome } from '../../data/bab3-scenes.js';
+import { bab4SchoolScenes } from '../../data/bab4-scenes.js';
 import { loadStory, saveStory, applyFlagEffects, addEvidence, resumeChatWait } from '../story.js';
 import { openWindow } from '../window-manager.js';
 import { chatcatApp } from './chatcat.js';
@@ -815,23 +816,55 @@ export function renderClassroomScene(body, rerender) {
   };
   compareBtn.onclick = openHandwritingCompare;
 
+  let classDestroyed = false;
+  let onSync = null;
+  let bab4ClassIntroShown = false;
+  const finishBab4Class = async () => {
+    vnBox.hidden = true;
+    showVn('Iko', bab4SchoolScenes.classroom.closingLine);
+    setTimeout(async () => {
+      if (classDestroyed || !wrap.isConnected || !body.isConnected) return;
+      playSchoolBell();
+      await runOsTimeskip({
+        time: '10.15',
+        text: 'Bel istirahat berbunyi...',
+        theme: 'dawn',
+        holdMs: 800,
+        onMidpoint: () => {
+          resumeChatWait('bab4_school_montage', 'Bab 4 • Istirahat');
+          syncClassUI();
+          openWindow(chatcatApp);
+        },
+      });
+    }, 950);
+  };
+
   const syncClassUI = () => {
+    if (classDestroyed || !wrap.isConnected) return;
     story = loadStory();
     const sc = story.school;
     const isBab3 = story.chapter === 3;
+    const isBab4 = story.chapter === 4;
+    // In Bab 4, if Chatcat moved past school (SORE_CHAT / MALAM_CHAT / REKAMAN_SEBELUM_GELAP / BLACKOUT_AWAL), switch back to bedroom ONCE and detach!
+    if (isBab4 && story.phase !== 'KELAS_BAB4' && story.phase !== 'ISTIRAHAT_CHAT') {
+      classDestroyed = true;
+      if (onSync) window.removeEventListener('happios:story-updated', onSync);
+      if (body.isConnected) rerender();
+      return;
+    }
     const isPreBell = story.phase === 'KELAS_MASUK' || story.phase === 'RAKA_CERITA';
     const isBreak = story.phase === 'ISTIRAHAT_MBG' || story.phase === 'ISTIRAHAT_CHAT' || story.phase === 'ISTIRAHAT_2';
     const isPack = story.phase === 'PULANG_PACK';
 
     kc.visible = !!story.flags.openedGift;
-    giftBox.visible = isBab3 ? !sc.noteChoiceDone : !sc.giftHandled;
-    mbgGroup.visible = !isBab3 && story.phase === 'ISTIRAHAT_MBG' && !sc.ateMBG;
+    giftBox.visible = isBab4 ? false : isBab3 ? !sc.noteChoiceDone : !sc.giftHandled;
+    mbgGroup.visible = !isBab3 && !isBab4 && story.phase === 'ISTIRAHAT_MBG' && !sc.ateMBG;
     bukuGroup.visible = !(isPack && sc.packedBooks);
     tasGroup.visible = !(isPack && sc.tookBag);
     exitDoorRing.visible = isPack && sc.tookBag;
 
     // Kerumunan ada saat KELAS_MASUK, atau sedang berjalan balik ke kursi masing-masing saat awal RAKA_CERITA
-    kerumunanGroup.visible = !isBab3 && (story.phase === 'KELAS_MASUK' || dispersingKerumunan);
+    kerumunanGroup.visible = !isBab3 && !isBab4 && (story.phase === 'KELAS_MASUK' || dispersingKerumunan);
 
     // No teacher before bell, during breaks, in Bab 3, OR after dismissal (PULANG_PACK)!
     const hideWhileDispersing = story.phase === 'KELAS_MASUK' || dispersingKerumunan;
@@ -844,6 +877,26 @@ export function renderClassroomScene(body, rerender) {
 
     const doneExp = sc.exploredSet.length;
     const reqExp = bab2Classroom.exploration.minHotspotsForBreak2;
+    if (isBab4) {
+      const inLesson = story.phase === 'KELAS_BAB4';
+      break2Btn.textContent = bab4SchoolScenes.classroom.finishBtn;
+      break2Btn.hidden = !inLesson;
+      compareBtn.hidden = true;
+      barText.textContent = inLesson
+        ? bab4SchoolScenes.classroom.barText
+        : 'Istirahat (10.15) • Buka Chatcat.exe ada pesan dari Ren';
+      if (inLesson && !bab4ClassIntroShown) {
+        bab4ClassIntroShown = true;
+        setTimeout(() => {
+          if (body.isConnected && loadStory().phase === 'KELAS_BAB4') {
+            showVn('Iko', bab4SchoolScenes.classroom.startText);
+          }
+        }, 300);
+      }
+      return;
+    }
+
+    break2Btn.textContent = 'Istirahat ke-2 (12.15)';
     break2Btn.hidden = isBab3 || !(story.phase === 'SEKOLAH_EKSPLORASI' && doneExp >= reqExp);
     compareBtn.hidden = !(isBab3 && getBab3HandwritingSamples(story).length >= 2);
 
@@ -1021,6 +1074,11 @@ export function renderClassroomScene(body, rerender) {
   syncClassUI();
 
   break2Btn.onclick = async () => {
+    const sCur = loadStory();
+    if (sCur.chapter === 4 && sCur.phase === 'KELAS_BAB4') {
+      finishBab4Class();
+      return;
+    }
     vnBox.hidden = true;
     playSchoolBell();
     await runOsTimeskip({
@@ -1110,6 +1168,25 @@ export function renderClassroomScene(body, rerender) {
   const handleClick = (id) => {
     story = loadStory();
     const sc = story.school;
+
+    // ---------- BAB 4 CLASSROOM (KELAS_BAB4 — singkat hari Jumat) ----------
+    if (story.chapter === 4 && story.phase === 'KELAS_BAB4') {
+      playClick();
+      const b4c = bab4SchoolScenes.classroom;
+      if (id === 'papanTulis') {
+        showVn('Iko', b4c.hotspots.papanTulis, [
+          {
+            label: b4c.papanChoiceLabel,
+            onPick: () => finishBab4Class(),
+          },
+        ]);
+      } else if (b4c.hotspots[id]) {
+        showVn('Iko', b4c.hotspots[id]);
+      } else {
+        showVn('Iko', b4c.startText);
+      }
+      return;
+    }
 
     // ---------- BAB 3 CLASSROOM (KELAS_LACI & ISTIRAHAT_CHAT — PULANG_PACK falls through to shared pack-up!) ----------
     if (story.chapter === 3 && story.phase !== 'PULANG_PACK') {
@@ -1712,8 +1789,11 @@ export function renderClassroomScene(body, rerender) {
     }
   });
 
-  const onSync = () => {
-    if (!body.isConnected) return;
+  onSync = () => {
+    if (classDestroyed || !wrap.isConnected || !body.isConnected) {
+      window.removeEventListener('happios:story-updated', onSync);
+      return;
+    }
     syncClassUI();
   };
   window.addEventListener('happios:story-updated', onSync);
@@ -1730,7 +1810,7 @@ export function renderClassroomScene(body, rerender) {
   resize();
 
   const animate = (now) => {
-    if (!body.isConnected) {
+    if (classDestroyed || !wrap.isConnected || !body.isConnected) {
       clearTimeout(idleRakaTimer);
       ro.disconnect();
       window.removeEventListener('happios:story-updated', onSync);

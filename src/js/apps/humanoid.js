@@ -197,20 +197,24 @@ export function createHumanoid({
     headGroup.add(dome, visor);
   }
 
-  // --- ARTICULATED ARMS (pivoted at shoulders) ---
+  // --- ARTICULATED ARMS (pivoted at shoulders + elbows for running/gestures) ---
   const mkArm = (side) => {
     const pivot = new THREE.Group();
     pivot.position.set(side * 0.26, 0.4, 0);
     const upper = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.24, 0.1), sleeveM);
     upper.position.y = -0.11;
+    const elbowPivot = new THREE.Group();
+    elbowPivot.position.y = -0.23;
     const lower = new THREE.Mesh(
       new THREE.BoxGeometry(0.085, 0.24, 0.085),
       longSleeves || jacketCol ? sleeveM : skinM,
     );
-    lower.position.y = -0.34;
+    lower.position.y = -0.11;
     const hand = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.08, 0.075), skinM);
-    hand.position.y = -0.49;
-    pivot.add(upper, lower, hand);
+    hand.position.y = -0.26;
+    elbowPivot.add(lower, hand);
+    pivot.add(upper, elbowPivot);
+    pivot.userData.forearm = elbowPivot;
     torsoGroup.add(pivot);
     return pivot;
   };
@@ -254,6 +258,13 @@ export function createHumanoid({
 export function setHumanoidPose(humanoid, pose = 'stand') {
   const r = humanoid?.userData?.rig;
   if (!r) return;
+  r.rig.rotation.set(0, 0, 0);
+  r.torsoGroup.rotation.set(0, 0, 0);
+  r.headGroup.rotation.set(0, 0, 0);
+  r.leftArm.rotation.set(0, 0, 0);
+  r.rightArm.rotation.set(0, 0, 0);
+  if (r.leftArm.userData.forearm) r.leftArm.userData.forearm.rotation.set(0, 0, 0);
+  if (r.rightArm.userData.forearm) r.rightArm.userData.forearm.rotation.set(0, 0, 0);
   if (pose === 'sit') {
     r.rig.position.y = -0.32;
     r.torsoGroup.rotation.x = 0.04;
@@ -275,13 +286,10 @@ export function setHumanoidPose(humanoid, pose = 'stand') {
     r.rightArm.rotation.x = -0.25;
   } else {
     r.rig.position.y = 0;
-    r.torsoGroup.rotation.x = 0;
     r.leftLeg.rotation.x = 0;
     r.rightLeg.rotation.x = 0;
     r.leftLeg.userData.calf.rotation.x = 0;
     r.rightLeg.userData.calf.rotation.x = 0;
-    r.leftArm.rotation.x = 0;
-    r.rightArm.rotation.x = 0;
     if (r.skirtMesh) r.skirtMesh.rotation.x = 0;
   }
 }
@@ -297,4 +305,146 @@ export function animateHumanoidWalk(humanoid, phase, amp = 0.65) {
   r.rightLeg.userData.calf.rotation.x = Math.max(0, s * 0.55);
   r.leftArm.rotation.x = -s * 0.72;
   r.rightArm.rotation.x = s * 0.72;
+  if (r.leftArm.userData.forearm) r.leftArm.userData.forearm.rotation.x = -Math.max(0, s * 0.35) - 0.12;
+  if (r.rightArm.userData.forearm) r.rightArm.userData.forearm.rotation.x = -Math.max(0, -s * 0.35) - 0.12;
+}
+
+/**
+ * Full-body athletic sprint cycle:
+ * forward torso lean, counter-rotating shoulders & hips, flight-phase vertical spring,
+ * high knee drive + heel-kick knee fold, pumping bent elbows, and head stabilization.
+ */
+export function animateHumanoidRun(humanoid, phase) {
+  const r = humanoid?.userData?.rig;
+  if (!r) return;
+  const s = Math.sin(phase);
+  const c = Math.cos(phase);
+  const sOpp = -s;
+  const cOpp = -c;
+
+  // Airborne flight-phase spring + hip counter-twist
+  r.rig.position.y = Math.pow(Math.abs(Math.sin(phase + 0.38)), 0.85) * 0.135;
+  r.rig.rotation.y = -s * 0.14;
+  r.rig.rotation.z = c * 0.045;
+
+  // Forward sprint lean + counter-rotating torso + subtle shoulder bob
+  r.torsoGroup.rotation.x = 0.36 + Math.abs(s) * 0.08;
+  r.torsoGroup.rotation.y = s * 0.28;
+  r.torsoGroup.rotation.z = -c * 0.06;
+
+  // Head counter-tilts to stay level while sprinting forward
+  r.headGroup.rotation.x = -0.24 + Math.sin(phase * 2) * 0.06;
+  r.headGroup.rotation.y = -s * 0.18;
+
+  // High-drive thighs + dynamic knee fold (heel tuck on recovery, extension before strike)
+  r.leftLeg.rotation.x = -s * 1.08 - 0.18;
+  r.rightLeg.rotation.x = -sOpp * 1.08 - 0.18;
+  r.leftLeg.userData.calf.rotation.x = 0.24 + Math.max(0, Math.sin(phase - 1.05)) * 1.25 + Math.max(0, c) * 0.28;
+  r.rightLeg.userData.calf.rotation.x = 0.24 + Math.max(0, Math.sin(phase + Math.PI - 1.05)) * 1.25 + Math.max(0, cOpp) * 0.28;
+
+  // Aggressive arm pump + tightly bent elbows + outward elbow flare
+  r.leftArm.rotation.x = s * 1.12 - 0.18;
+  r.rightArm.rotation.x = sOpp * 1.12 - 0.18;
+  r.leftArm.rotation.z = -0.14 - Math.abs(s) * 0.08;
+  r.rightArm.rotation.z = 0.14 + Math.abs(s) * 0.08;
+  if (r.leftArm.userData.forearm) {
+    r.leftArm.userData.forearm.rotation.x = -1.25 - Math.max(0, -s) * 0.48;
+  }
+  if (r.rightArm.userData.forearm) {
+    r.rightArm.userData.forearm.rotation.x = -1.25 - Math.max(0, -sOpp) * 0.48;
+  }
+}
+
+/**
+ * Ren's signature low-poly character model (matching reference illustration):
+ * - Clean short dark-black hair with light parted bangs (no cap)
+ * - Thin black-framed rectangular glasses
+ * - Dark ribbed turtleneck undershirt
+ * - Open charcoal blazer / jacket outer with folded lapels
+ * - Full-length black trousers + crisp white shoes
+ */
+export function createRenHumanoid({ scale = 0.95 } = {}) {
+  const ren = createHumanoid({
+    shirtCol: 0x24242b,     // Inner dark turtleneck
+    jacketCol: 0x383a44,    // Charcoal blazer / suit jacket outer
+    pantsCol: 0x1a1b20,     // Full-length black pants
+    skinCol: 0xf6dfd4,
+    hairCol: 0x1d1a29,      // Deep dark black-navy hair
+    shoeCol: 0xf3f4f7,      // Crisp white shoes
+    beltCol: 0x18191e,
+    hairStyle: 'short',
+    longSleeves: true,
+    scale,
+  });
+
+  const { torsoGroup, headGroup } = ren.userData.rig;
+  const turtleneckM = mat(0x222229, { roughness: 0.92 });
+  const blazerM = mat(0x3a3c47, { roughness: 0.78 });
+  const hairM = mat(0x1d1a29, { roughness: 0.86 });
+  const blackFrameM = mat(0x16171d, { roughness: 0.3, metalness: 0.35 });
+
+  // 1. High turtleneck collar hugging the neck
+  const turtleNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.078, 0.1, 10), turtleneckM);
+  turtleNeck.position.set(0, 0.495, 0.005);
+  torsoGroup.add(turtleNeck);
+
+  // 2. Blazer / suit-jacket folded lapels on left & right chest
+  [-1, 1].forEach((side) => {
+    const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.16, 0.024), blazerM);
+    lapel.position.set(side * 0.095, 0.385, 0.118);
+    lapel.rotation.z = side * -0.22;
+    torsoGroup.add(lapel);
+  });
+
+  // 3. Clean subtle parted front bangs (slim, natural — not chunky!)
+  [
+    [-0.065, 0.255, 0.106, 0.05, 0.065, 0.14],
+    [0.015, 0.252, 0.108, 0.044, 0.075, -0.18],
+    [0.068, 0.255, 0.106, 0.048, 0.062, -0.14],
+  ].forEach(([bx, by, bz, bw, bh, rz]) => {
+    const bang = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.016), hairM);
+    bang.position.set(bx, by, bz);
+    bang.rotation.z = rz;
+    headGroup.add(bang);
+  });
+
+  // Subtle calm mouth
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.009, 0.01), mat(0x261f28));
+  mouth.position.set(0, 0.132, 0.107);
+  headGroup.add(mouth);
+
+  // 4. Thin black-framed rectangular glasses (clean thin rims + subtle glass + temples)
+  const lensM = mat(0xdce8f8, { transparent: true, opacity: 0.24, roughness: 0.12, metalness: 0.2 });
+  [-0.05, 0.05].forEach((gx) => {
+    const frameTop = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.007, 0.01), blackFrameM);
+    frameTop.position.set(gx, 0.214, 0.114);
+    const frameBot = new THREE.Mesh(new THREE.BoxGeometry(0.066, 0.006, 0.01), blackFrameM);
+    frameBot.position.set(gx, 0.174, 0.114);
+    const frameL = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.044, 0.01), blackFrameM);
+    frameL.position.set(gx - 0.031, 0.194, 0.114);
+    const frameR = frameL.clone();
+    frameR.position.x = gx + 0.031;
+    const lens = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.034, 0.005), lensM);
+    lens.position.set(gx, 0.194, 0.113);
+    headGroup.add(frameTop, frameBot, frameL, frameR, lens);
+  });
+  const gBridge = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.006, 0.01), blackFrameM);
+  gBridge.position.set(0, 0.201, 0.114);
+  [-0.105, 0.105].forEach((tx) => {
+    const temple = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.007, 0.14), blackFrameM);
+    temple.position.set(tx, 0.203, 0.048);
+    headGroup.add(temple);
+  });
+  headGroup.add(gBridge);
+
+  // Generous invisible hitbox so interacting with Ren (E) is super smooth!
+  const hitCyl = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.32, 0.32, 1.56, 8),
+    mat(0xffffff, { transparent: true, opacity: 0.01 }),
+  );
+  hitCyl.position.y = 0.8;
+  ren.add(hitCyl);
+
+  ren.userData.disposeRenTextures = () => {};
+  return ren;
 }

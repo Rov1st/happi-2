@@ -238,6 +238,29 @@ button { font-family: inherit; cursor: pointer; color: var(--text); }
   color: #5a1829;
   text-shadow: -1.5px 0 rgba(230,30,65,.85), 1.5px 0 rgba(0,190,235,.85), 0 -0.8px rgba(40,210,110,.45);
 }
+.glitch-word.glitch-shake {
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: #8b132b;
+  text-shadow: -2px 0 rgba(255,25,65,.95), 2px 0 rgba(0,220,255,.95), 0 -1px rgba(45,255,122,.6);
+  animation: mya-glitch-shake 0.14s steps(2) infinite;
+}
+.glitch-word.glitch-shake::before {
+  animation: vhs-tear-a 0.55s steps(2) infinite;
+  opacity: .92;
+}
+.glitch-word.glitch-shake::after {
+  animation: vhs-tear-b 0.65s steps(2) infinite;
+  opacity: .92;
+}
+@keyframes mya-glitch-shake {
+  0%   { transform: translate(0, 0) skewX(0deg); }
+  20%  { transform: translate(-2px, 1px) skewX(-6deg); }
+  40%  { transform: translate(2px, -1px) skewX(5deg); }
+  60%  { transform: translate(-1.5px, -1px) skewX(-4deg); }
+  80%  { transform: translate(1.5px, 1px) skewX(6deg); }
+  100% { transform: translate(0, 0) skewX(0deg); }
+}
 .dark-seq-text::before, .dark-seq-text::after,
 .glitch-word::before, .glitch-word::after {
   content: attr(data-text); position: absolute; inset: 0; pointer-events: none;

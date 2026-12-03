@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { bab2Gate, bab2Hallway } from '../../data/bab2-scenes.js';
 import { bab3Gate, bab3Hallway } from '../../data/bab3-scenes.js';
+import { bab4SchoolScenes } from '../../data/bab4-scenes.js';
 import { loadStory, saveStory, applyFlagEffects } from '../story.js';
 import { playClick, playCorrect, playFootstep } from '../sound.js';
 import { triggerAutoSave } from '../save-system.js';
@@ -289,21 +290,46 @@ export function renderSchoolGateScene(body, rerender) {
     }
   };
 
-  // Show intro line on enter
-  const isBab3Gate = loadStory().chapter === 3;
-  const gateData = isBab3Gate ? bab3Gate : bab2Gate;
-  if (isBab3Gate) {
-    // Bab 3 gerbang lebih tenang (hanya 2 murid yang lewat)
-    gateWalkers.slice(2).forEach((w) => { w.mesh.visible = false; });
+  // Show intro line on enter (and optional callWalk Ren phone lines for Bab 4!)
+  const gateStory = loadStory();
+  const isBab3Gate = gateStory.chapter === 3;
+  const isBab4Gate = gateStory.chapter === 4;
+  const gateData = isBab4Gate ? bab4SchoolScenes.gate : isBab3Gate ? bab3Gate : bab2Gate;
+  const gateBarText = body.querySelector('.cam-pap-text');
+  if (isBab4Gate && gateBarText) {
+    gateBarText.textContent = gateData.barText;
+  }
+  if (isBab3Gate || isBab4Gate) {
+    // Bab 3 & Bab 4 gerbang lebih tenang
+    gateWalkers.slice(3).forEach((w) => { w.mesh.visible = false; });
   }
   setTimeout(() => {
-    if (body.isConnected) showVn('Iko', gateData.startText);
+    if (!body.isConnected) return;
+    if (isBab4Gate && gateStory.flags?.callWalk) {
+      const lines = gateData.callWalkLines;
+      const showCallStep = (idx) => {
+        const isLast = idx >= lines.length - 1;
+        showVn(gateData.callWalkSpeaker, lines[idx], [
+          {
+            label: isLast ? gateData.callWalkDoneBtn : gateData.callWalkNextBtn,
+            onPick: () => {
+              playClick();
+              if (!isLast) showCallStep(idx + 1);
+              else showVn('Iko', gateData.startText);
+            },
+          },
+        ]);
+      };
+      showCallStep(0);
+    } else {
+      showVn('Iko', gateData.startText);
+    }
   }, 260);
 
   const enterHallway = async () => {
     vnBox.hidden = true;
     playCorrect();
-    const nextTime = isBab3Gate ? '07.30' : '06.52';
+    const nextTime = isBab4Gate ? '07.25' : isBab3Gate ? '07.30' : '06.52';
     await runOsTimeskip({
       time: nextTime,
       text: 'Masuk ke lorong sekolah...',
@@ -314,7 +340,7 @@ export function renderSchoolGateScene(body, rerender) {
         s.phase = 'SEKOLAH_LORONG';
         s.timeLabel = nextTime;
         saveStory(s);
-        triggerAutoSave(isBab3Gate ? 'Bab 3 • Lorong Sekolah' : 'Bab 2 • Lorong Sekolah');
+        triggerAutoSave(`Bab ${s.chapter} • Lorong Sekolah`);
         if (body.isConnected) rerender();
       },
     });
@@ -466,7 +492,7 @@ export function renderSchoolGateScene(body, rerender) {
   resize();
 
   const animate = (now) => {
-    if (!body.isConnected) {
+    if (!wrap.isConnected || !body.isConnected) {
       ro.disconnect();
       world.dispose();
       renderer.dispose();
@@ -845,11 +871,26 @@ export function renderSchoolHallwayScene(body, rerender) {
     }
   };
 
-  const isBab3Hall = loadStory().chapter === 3;
-  const hallData = isBab3Hall ? bab3Hallway : bab2Hallway;
+  const hallStory = loadStory();
+  const isBab3Hall = hallStory.chapter === 3;
+  const isBab4Hall = hallStory.chapter === 4;
+  const hallData = isBab4Hall ? bab4SchoolScenes.hallway : isBab3Hall ? bab3Hallway : bab2Hallway;
+  const hallBarText = body.querySelector('.cam-pap-text');
+  if (isBab4Hall && hallBarText) {
+    hallBarText.textContent = hallData.barText;
+  }
 
   const triggerDita = () => {
     const dt = hallData.dita;
+    if (isBab4Hall || !dt.choices?.length) {
+      const s2 = loadStory();
+      s2.school.talkedDitaLorong = true;
+      saveStory(s2, { silent: true });
+      ditaWalkingOut = true;
+      ditaWalkProg = 0;
+      showVn(dt.name, dt.greeting);
+      return;
+    }
     showVn(
       dt.name,
       dt.greeting,
@@ -878,7 +919,11 @@ export function renderSchoolHallwayScene(body, rerender) {
   };
 
   const initStory = loadStory();
-  if (initStory.school.talkedDitaLorong) {
+  if (isBab4Hall) {
+    setTimeout(() => {
+      if (body.isConnected) showVn('Iko', hallData.startText);
+    }, 300);
+  } else if (initStory.school.talkedDitaLorong) {
     ditaNpc.visible = false;
   } else {
     setTimeout(() => {
@@ -889,8 +934,8 @@ export function renderSchoolHallwayScene(body, rerender) {
   const enterClassroom = async () => {
     vnBox.hidden = true;
     playCorrect();
-    const nextPhase = isBab3Hall ? 'KELAS_LACI' : 'KELAS_MASUK';
-    const nextTime = isBab3Hall ? '07.45' : '07.00';
+    const nextPhase = isBab4Hall ? 'KELAS_BAB4' : isBab3Hall ? 'KELAS_LACI' : 'KELAS_MASUK';
+    const nextTime = isBab4Hall ? '08.20' : isBab3Hall ? '07.45' : '07.00';
     await runOsTimeskip({
       time: nextTime,
       text: 'Masuk ke dalam kelas...',
@@ -901,7 +946,7 @@ export function renderSchoolHallwayScene(body, rerender) {
         s.phase = nextPhase;
         s.timeLabel = nextTime;
         saveStory(s);
-        triggerAutoSave(isBab3Hall ? 'Bab 3 • Masuk Kelas' : 'Bab 2 • Masuk Kelas');
+        triggerAutoSave(`Bab ${s.chapter} • Masuk Kelas`);
         if (body.isConnected) rerender();
       },
     });
@@ -1035,7 +1080,7 @@ export function renderSchoolHallwayScene(body, rerender) {
   resize();
 
   const animate = (now) => {
-    if (!body.isConnected) {
+    if (!wrap.isConnected || !body.isConnected) {
       ro.disconnect();
       floorTex.dispose();
       clockTex.dispose();
