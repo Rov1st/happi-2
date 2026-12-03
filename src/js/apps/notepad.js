@@ -97,7 +97,7 @@ const SVG_CAKE = `
 const GIFT_DATA = {
   badge: '★ HADIAH ★',
   topText: 'Hadiah yang aku kasih baru bisa ini doang, game website sama art yang aku bikin buat ulang tahun kamu.',
-  image: '/assets/photos/hi-birthday-art.jpg',
+  image: './assets/photos/hi-birthday-art.jpg',
   bottomText: 'Sisa hadiah nya menyusul yah. Harusnya tanggal 15 udah bisa dikirim',
 };
 

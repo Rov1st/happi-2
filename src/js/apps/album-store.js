@@ -22,7 +22,7 @@ export function resetAlbumState() {
 }
 
 export function getPhotoSrc(photo) {
-  return photo.file ? `/assets/photos/${photo.file}` : '';
+  return photo.file ? `./assets/photos/${photo.file}` : '';
 }
 
 export function getRemainingPhotos(collected) {

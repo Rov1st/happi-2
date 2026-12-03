@@ -87,7 +87,7 @@ async function runDarkSequence() {
   // Preload dark jumpscare images while darkLines are typing so the flash is instant
   (albumConfig.darkImages || []).forEach((file) => {
     const pre = new Image();
-    pre.src = `/assets/dark/${file}`;
+    pre.src = `./assets/dark/${file}`;
   });
 
   const setGlitchText = (str) => {
@@ -127,7 +127,7 @@ async function runDarkSequence() {
       const perImg = totalMs / imgs.length;
       for (const file of imgs) {
         if (darkAbort) break;
-        flashEl.innerHTML = `<img class="dark-flash-img" src="/assets/dark/${file}" alt="" />`;
+        flashEl.innerHTML = `<img class="dark-flash-img" src="./assets/dark/${file}" alt="" />`;
         await wait(perImg);
       }
     } else {

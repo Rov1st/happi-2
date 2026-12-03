@@ -86,7 +86,7 @@ export const saveLoadApp = {
           const snap = isAuto ? autos[i] : manual[slotNum];
           const empty = !snap;
           const thumb = snap?.meta?.lastPhotoFile
-            ? `<img src="/assets/photos/${snap.meta.lastPhotoFile}" alt="" />`
+            ? `<img src="./assets/photos/${snap.meta.lastPhotoFile}" alt="" />`
             : snap
               ? `<div class="sl-snap-preview">
                    <div class="sl-snap-label">${snap.label}</div>
